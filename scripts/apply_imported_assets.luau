@@ -168,11 +168,15 @@ local summary: { string } = {}
 local importedStalker = assetsRoot:FindFirstChild("Stalker")
 if importedStalker and importedStalker:IsA("Model") then
     local oldStalker = workspace:FindFirstChild("Stalker")
-    local spawnPos = Vector3.new(30, 0.5, 0)
+    local isSealedAsylum = workspace:FindFirstChild("OutlastAsylumMap") ~= nil
+    local defaultFloorY = if isSealedAsylum then 0.0 else 0.5
+    local spawnPos = if isSealedAsylum
+        then Vector3.new(18, defaultFloorY, 0)
+        else Vector3.new(30, defaultFloorY, 0)
     local spawnRot = CFrame.identity
     if oldStalker and oldStalker:IsA("Model") then
         local oldPivot = oldStalker:GetPivot()
-        spawnPos = Vector3.new(oldPivot.Position.X, 0.5, oldPivot.Position.Z)
+        spawnPos = Vector3.new(oldPivot.Position.X, defaultFloorY, oldPivot.Position.Z)
         spawnRot = oldPivot.Rotation
     end
 
@@ -245,11 +249,16 @@ if importedStalker and importedStalker:IsA("Model") then
         hum.Parent = newStalker
     end
     if hum then
+        if newStalker:FindFirstChild("UpperTorso") then
+            hum.RigType = Enum.HumanoidRigType.R15
+        end
         hum.WalkSpeed = 9.5
         hum.MaxHealth = 99999
         hum.Health = 99999
         hum.AutoRotate = true
         hum.RequiresNeck = false
+        hum.PlatformStand = false
+        hum.Sit = false
         hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
         hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
         hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
@@ -301,7 +310,7 @@ if importedStalker and importedStalker:IsA("Model") then
     newStalker:SetAttribute("AnimDoorBash", animBash)
 
     newStalker.Parent = workspace
-    placeModelFeetOnY(newStalker, spawnPos, 0.5, spawnRot)
+    placeModelFeetOnY(newStalker, spawnPos, defaultFloorY, spawnRot)
 
     if oldStalker then
         oldStalker:Destroy()
@@ -395,12 +404,17 @@ local function swapHorrorDoors(template: Model)
             continue
         end
 
+        local hasBuiltInFrame = inst:FindFirstChild("FrameLeft") ~= nil
+        local doorSocket = inst:FindFirstChild("DoorSocket")
         local oldVisual: Instance? = inst:FindFirstChild("Panel") or inst:FindFirstChild("ImportedDoorMesh")
         local oldPrompt = inst:FindFirstChildWhichIsA("ProximityPrompt", true)
         local panelCF = hinge.CFrame * CFrame.new(3.0, 0, 0)
         local targetHeight = 9.0
 
-        if oldVisual and oldVisual:IsA("BasePart") then
+        if doorSocket and doorSocket:IsA("BasePart") then
+            panelCF = doorSocket.CFrame
+            targetHeight = doorSocket.Size.Y
+        elseif oldVisual and oldVisual:IsA("BasePart") then
             panelCF = oldVisual.CFrame
             targetHeight = oldVisual.Size.Y
         elseif oldVisual and oldVisual:IsA("Model") then
@@ -416,11 +430,20 @@ local function swapHorrorDoors(template: Model)
         scaleModelToHeight(visual, targetHeight, targetHeight * 0.75, targetHeight * 1.15)
         visual:PivotTo(panelCF)
 
-        -- Portas do Mount Massive giram via PivotTo com peças Anchored = true
         local primaryVisual: BasePart? = visual.PrimaryPart or visual:FindFirstChildWhichIsA("BasePart", true)
         for _, desc in visual:GetDescendants() do
             if desc:IsA("BasePart") then
-                desc.Anchored = true
+                if hasBuiltInFrame then
+                    -- Portas seladas de OutlastAsylumMap giram pelo Hinge soldado enquanto o batente fica fixo
+                    desc.Anchored = false
+                    local w = Instance.new("WeldConstraint")
+                    w.Part0 = hinge
+                    w.Part1 = desc
+                    w.Parent = desc
+                else
+                    -- Portas legadas sem batente interno giram via PivotTo com peças Anchored = true
+                    desc.Anchored = true
+                end
                 local navMod = Instance.new("PathfindingModifier")
                 navMod.Label = "HorrorDoor"
                 navMod.PassThrough = true
@@ -432,14 +455,22 @@ local function swapHorrorDoors(template: Model)
             oldPrompt.Parent = primaryVisual
         end
 
+        local keepNames: { [string]: boolean } = {
+            Hinge = true,
+            FrameLeft = true,
+            FrameRight = true,
+            FrameTop = true,
+            DoorSocket = true,
+        }
         for _, child in inst:GetChildren() do
-            if child ~= hinge then
+            if not keepNames[child.Name] then
                 child:Destroy()
             end
         end
 
         visual.Parent = inst
         inst.PrimaryPart = hinge
+        inst:SetAttribute("HasRealMesh", true)
         inst.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
         count += 1
     end
@@ -454,12 +485,13 @@ local function swapHidingSpots(template: Model)
         end
         local camPart = inst:FindFirstChild("LockerCam")
         local exitPart = inst:FindFirstChild("ExitPart")
+        local socketPart = inst:FindFirstChild("SocketBounds")
         local oldPrompt = inst:FindFirstChildWhichIsA("ProximityPrompt", true)
         if not (camPart and camPart:IsA("BasePart") and exitPart and exitPart:IsA("BasePart")) then
             continue
         end
 
-        local pivot = inst:GetPivot()
+        local pivot = if socketPart and socketPart:IsA("BasePart") then socketPart.CFrame else inst:GetPivot()
         local visual = template:Clone()
         visual.Name = "ImportedLockerMesh"
         stripUntrustedScripts(visual)
@@ -479,7 +511,7 @@ local function swapHidingSpots(template: Model)
         end
 
         for _, child in inst:GetChildren() do
-            if child ~= camPart and child ~= exitPart then
+            if child ~= camPart and child ~= exitPart and child ~= socketPart then
                 child:Destroy()
             end
         end
@@ -488,6 +520,7 @@ local function swapHidingSpots(template: Model)
         if promptHost then
             inst.PrimaryPart = promptHost
         end
+        inst:SetAttribute("HasRealMesh", true)
         inst.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
         count += 1
     end
@@ -551,6 +584,61 @@ local function swapSimpleTaggedProp(tagName: string, template: Instance, targetH
     table.insert(summary, string.format("%s: %d instancias atualizadas com modelo 3D real.", tagName, count))
 end
 
+local function swapFurnitureSocketsByCategory()
+    local asylum = workspace:FindFirstChild("OutlastAsylumMap")
+    local furniture = if asylum then asylum:FindFirstChild("Furniture") else nil
+    if not furniture then
+        return
+    end
+
+    local swappedByCat: { [string]: number } = {}
+    for _, model in furniture:GetChildren() do
+        if not model:IsA("Model") then
+            continue
+        end
+        local cat = model:GetAttribute("MeshCategory")
+        if typeof(cat) ~= "string" or cat == "" or cat == "MetalLocker" then
+            continue
+        end
+        local tpl = propsFolder:FindFirstChild(cat)
+        if not (tpl and tpl:IsA("Model")) then
+            continue
+        end
+        local sock = model:FindFirstChild("SocketBounds")
+        if not (sock and sock:IsA("BasePart")) then
+            continue
+        end
+
+        local visual = tpl:Clone()
+        visual.Name = "RealMesh_" .. cat
+        stripUntrustedScripts(visual)
+        applyPBRPresetIfMissing(visual, cat)
+        scaleModelToHeight(visual, sock.Size.Y, sock.Size.Y * 0.7, sock.Size.Y * 1.2)
+        placeModelFeetOnY(visual, sock.Position, sock.Position.Y - (sock.Size.Y * 0.5), sock.CFrame)
+        for _, desc in visual:GetDescendants() do
+            if desc:IsA("BasePart") then
+                desc.Anchored = true
+            end
+        end
+
+        local oldPlaceholder = model:FindFirstChild("PlaceholderMesh")
+        if oldPlaceholder then
+            oldPlaceholder:Destroy()
+        end
+        local oldReal = model:FindFirstChild("RealMesh_" .. cat)
+        if oldReal then
+            oldReal:Destroy()
+        end
+        visual.Parent = model
+        model:SetAttribute("HasRealMesh", true)
+        swappedByCat[cat] = (swappedByCat[cat] or 0) + 1
+    end
+
+    for cat, cnt in swappedByCat do
+        table.insert(summary, string.format("Socket %s: %d moveis substituidos por malha 3D real.", cat, cnt))
+    end
+end
+
 local doorTpl = propsFolder:FindFirstChild("HorrorDoor")
 if doorTpl and doorTpl:IsA("Model") then
     swapHorrorDoors(doorTpl)
@@ -576,6 +664,8 @@ for _, spec in simpleSpecs do
         swapSimpleTaggedProp(spec.Tag, tpl, spec.Height)
     end
 end
+
+swapFurnitureSocketsByCategory()
 
 -- Troca opcional do carro do jornalista na entrada (ServerStorage/ImportedAssets/Props/JournalistCar)
 local carTpl = propsFolder:FindFirstChild("JournalistCar")
@@ -608,5 +698,5 @@ for _, line in summary do
     print(" - " .. line)
 end
 print(
-    "Dica: arraste modelos .fbx/.glb importados para ServerStorage/ImportedAssets/Stalker, Walrider ou Props/<Tag> e rode este script novamente."
+    "Dica: arraste modelos .fbx/.glb importados para ServerStorage/ImportedAssets/Stalker, Walrider ou Props/<Tag ou MeshCategory> e rode este script novamente."
 )

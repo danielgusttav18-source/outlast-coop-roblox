@@ -215,11 +215,29 @@ local function findStalker(): boolean
             stalkerModel = found
             stalkerRoot = root
             stalkerHumanoid = hum
+            -- Garante RigType R15 quando o modelo usa peças R15 (evita congelamento em modo R6 sem Torso!)
+            if found:FindFirstChild("UpperTorso") then
+                hum.RigType = Enum.HumanoidRigType.R15
+            end
             hum.RequiresNeck = false
+            hum.PlatformStand = false
+            hum.Sit = false
+            hum.AutoRotate = true
+            hum:ChangeState(Enum.HumanoidStateType.Running)
+            root.CanCollide = false
+            local upperTorso = found:FindFirstChild("UpperTorso")
+            if upperTorso and upperTorso:IsA("BasePart") then
+                upperTorso.CanCollide = true
+            end
+            local lowerTorso = found:FindFirstChild("LowerTorso")
+            if lowerTorso and lowerTorso:IsA("BasePart") then
+                lowerTorso.CanCollide = true
+            end
             lockNetworkOwnership(found)
             loadOptionalAssetAnimations(found, hum)
             found:SetAttribute("AIState", currentState)
             workspace:SetAttribute("StalkerState", currentState)
+            lastPathCompute = 0
             return true
         end
     end
@@ -305,8 +323,8 @@ local function hasLineOfSightToPlayer(player: Player): boolean
         return false
     end
 
-    -- Ignora jogadores que ainda estão lá fora no estacionamento da chegada
-    if pRoot.Position.X < -118 then
+    -- Ignora jogadores que ainda estão lá fora no estacionamento da chegada (apenas em MountMassiveMap)
+    if workspace:FindFirstChild("MountMassiveMap") and pRoot.Position.X < -118 then
         return false
     end
 
@@ -523,6 +541,19 @@ task.spawn(function()
             continue
         end
 
+        -- Recupera imediatamente caso o Humanoid caia em estado físico travado
+        local humState = stalkerHumanoid:GetState()
+        if
+            humState == Enum.HumanoidStateType.Physics
+            or humState == Enum.HumanoidStateType.PlatformStanding
+            or humState == Enum.HumanoidStateType.FallingDown
+            or humState == Enum.HumanoidStateType.Ragdoll
+        then
+            stalkerHumanoid.PlatformStand = false
+            stalkerHumanoid.Sit = false
+            stalkerHumanoid:ChangeState(Enum.HumanoidStateType.Running)
+        end
+
         -- Watchdog anti-travamento: se o Gordão ficar preso por > 2.2s, destrava e escolhe nova rota
         if not lastProgressPos or (stalkerRoot.Position - lastProgressPos).Magnitude > 1.6 then
             lastProgressPos = stalkerRoot.Position
@@ -615,15 +646,22 @@ task.spawn(function()
                 targetPlayer = nil
             elseif
                 spotted == targetPlayer
-                and distToTarget <= 13
+                and distToTarget <= 16
                 and math.abs(pRoot.Position.Y - stalkerRoot.Position.Y) < 4
             then
                 stalkerHumanoid:MoveTo(pRoot.Position)
                 usedDirectChase = true
             elseif (now - lastPathCompute) >= Config.STALKER.PathRecomputeInterval then
                 if not computePathTo(pRoot.Position) then
-                    -- Não conseguiu caminho (ex: jogador entrou em passagem estreita)
-                    emitLittlePigCallout(false)
+                    if
+                        spotted == targetPlayer
+                        and math.abs(pRoot.Position.Y - stalkerRoot.Position.Y) < 4
+                    then
+                        stalkerHumanoid:MoveTo(pRoot.Position)
+                        usedDirectChase = true
+                    else
+                        emitLittlePigCallout(false)
+                    end
                 end
             end
         elseif currentState == "CheckLocker" and targetLocker and targetPlayer then
@@ -689,7 +727,12 @@ task.spawn(function()
                     chooseNextPatrolNode(math.random() < 0.72)
                 elseif (#waypoints == 0 or waypointIndex > #waypoints) and (now - lastPathCompute) >= 1.0 then
                     if not computePathTo(goal) then
-                        chooseNextPatrolNode(true)
+                        if math.abs(goal.Y - stalkerRoot.Position.Y) < 4 then
+                            stalkerHumanoid:MoveTo(goal)
+                            usedDirectChase = true
+                        else
+                            chooseNextPatrolNode(true)
+                        end
                     end
                 end
             end

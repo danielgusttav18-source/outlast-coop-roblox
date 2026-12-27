@@ -612,15 +612,15 @@ local function buildFloorSlab(
     if cutNorth then
         makePart({
             Name = namePrefix .. "_NW",
-            Size = Vector3.new(28, 1, 14),
-            CFrame = CFrame.new(-96, yLevel, -53),
+            Size = Vector3.new(30, 1, 14),
+            CFrame = CFrame.new(-95, yLevel, -53),
             Color = color,
             Material = Enum.Material.Slate,
             Parent = mapFolder,
         })
         makePart({
             Name = namePrefix .. "_NM",
-            Size = Vector3.new(96, 1, 14),
+            Size = Vector3.new(100, 1, 14),
             CFrame = CFrame.new(0, yLevel, -53),
             Color = color,
             Material = Enum.Material.Slate,
@@ -628,12 +628,23 @@ local function buildFloorSlab(
         })
         makePart({
             Name = namePrefix .. "_NE",
-            Size = Vector3.new(28, 1, 14),
-            CFrame = CFrame.new(96, yLevel, -53),
+            Size = Vector3.new(30, 1, 14),
+            CFrame = CFrame.new(95, yLevel, -53),
             Color = color,
             Material = Enum.Material.Slate,
             Parent = mapFolder,
         })
+        -- Faixas laterais selando completamente as bordas Z = -60..-58.2 e Z = -47.8..-46 (zero fresta pro limbo!)
+        for _, sideZ in { -59.1, -46.9 } do
+            makePart({
+                Name = namePrefix .. "_NTrim",
+                Size = Vector3.new(220, 1, 2.0),
+                CFrame = CFrame.new(0, yLevel, sideZ),
+                Color = color,
+                Material = Enum.Material.Slate,
+                Parent = mapFolder,
+            })
+        end
     else
         makePart({
             Name = namePrefix .. "_North",
@@ -648,15 +659,15 @@ local function buildFloorSlab(
     if cutSouth then
         makePart({
             Name = namePrefix .. "_SW",
-            Size = Vector3.new(28, 1, 14),
-            CFrame = CFrame.new(-96, yLevel, 53),
+            Size = Vector3.new(30, 1, 14),
+            CFrame = CFrame.new(-95, yLevel, 53),
             Color = color,
             Material = Enum.Material.Slate,
             Parent = mapFolder,
         })
         makePart({
             Name = namePrefix .. "_SM",
-            Size = Vector3.new(96, 1, 14),
+            Size = Vector3.new(100, 1, 14),
             CFrame = CFrame.new(0, yLevel, 53),
             Color = color,
             Material = Enum.Material.Slate,
@@ -664,12 +675,23 @@ local function buildFloorSlab(
         })
         makePart({
             Name = namePrefix .. "_SE",
-            Size = Vector3.new(28, 1, 14),
-            CFrame = CFrame.new(96, yLevel, 53),
+            Size = Vector3.new(30, 1, 14),
+            CFrame = CFrame.new(95, yLevel, 53),
             Color = color,
             Material = Enum.Material.Slate,
             Parent = mapFolder,
         })
+        -- Faixas laterais selando completamente as bordas Z = 46..47.8 e Z = 58.2..60 (zero fresta pro limbo!)
+        for _, sideZ in { 46.9, 59.1 } do
+            makePart({
+                Name = namePrefix .. "_STrim",
+                Size = Vector3.new(220, 1, 2.0),
+                CFrame = CFrame.new(0, yLevel, sideZ),
+                Color = color,
+                Material = Enum.Material.Slate,
+                Parent = mapFolder,
+            })
+        end
     else
         makePart({
             Name = namePrefix .. "_South",
@@ -1843,16 +1865,12 @@ hospitalWallZ("G_DivN2", Y_GROUND, -46, -10, 52)
 hospitalWallZ("G_DivS1", Y_GROUND, 10, 46, -12)
 hospitalWallZ("G_DivS2", Y_GROUND, 10, 46, 52)
 
--- Porta principal da entrada do Manicômio + Portas internas (frente e fundo) do Térreo
+-- Porta principal da entrada do Manicômio + Portas internas do corredor principal do Térreo
 buildDetailedDoor("Door_MainEntrance", Vector3.new(-110, Y_GROUND + 0.5, 0), 95, 90)
 buildDetailedDoor("Door_G_Cells", Vector3.new(-45, Y_GROUND + 0.5, -10), 95, 0)
 buildDetailedDoor("Door_G_Infirmary", Vector3.new(19, Y_GROUND + 0.5, -10), 95, 0)
 buildDetailedDoor("Door_G_Cafeteria", Vector3.new(-45, Y_GROUND + 0.5, 10), -95, 0)
 buildDetailedDoor("Door_G_Control", Vector3.new(19, Y_GROUND + 0.5, 10), -95, 0)
-buildDetailedDoor("Door_G_CellsBack", Vector3.new(-45, Y_GROUND + 0.5, -46), 95, 0)
-buildDetailedDoor("Door_G_InfBack", Vector3.new(19, Y_GROUND + 0.5, -46), 95, 0)
-buildDetailedDoor("Door_G_CafBack", Vector3.new(-45, Y_GROUND + 0.5, 46), -95, 0)
-buildDetailedDoor("Door_G_CtrlBack", Vector3.new(19, Y_GROUND + 0.5, 46), -95, 0)
 
 -- Passagem estreita entre Enfermaria e Sala de Controle (Corredor Leste)
 buildSqueezePassage("Squeeze_Ground", Vector3.new(52, Y_GROUND + 0.5, -36), true)
@@ -2755,13 +2773,21 @@ for _, side in { -1, 1 } do
 end
 
 local hum = Instance.new("Humanoid")
+hum.RigType = Enum.HumanoidRigType.R15
 hum.WalkSpeed = 10.2
 hum.HipHeight = 3.4
 hum.RequiresNeck = false
+hum.AutoRotate = true
 hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 hum.MaxHealth = 99999
 hum.Health = 99999
+hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
+hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
 hum.Parent = stalker
+hrp.CanCollide = false
+lowerTorso.CanCollide = true
+upperTorso.CanCollide = true
 
 -- =========================================================================
 -- PARTE D — O WALRIDER (DORMENTE ATÉ A FUGA FINAL; SÓ VISÍVEL NA CÂMERA!)

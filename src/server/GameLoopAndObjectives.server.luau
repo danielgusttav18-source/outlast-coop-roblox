@@ -156,6 +156,7 @@ local function bindFusePickup(inst: Instance)
             return
         end
 
+        prompt:SetAttribute("AlreadyCollected", true)
         prompt.Enabled = false
         fusesCollected += 1
         local bag = playerCarriedFuses[player]
@@ -199,6 +200,7 @@ local function bindBatteryPickup(inst: Instance)
             return
         end
 
+        prompt:SetAttribute("AlreadyCollected", true)
         prompt.Enabled = false
         player:SetAttribute("SpareBatteries", currentSpare + 1)
         setObjectVisible(inst, false)
@@ -219,12 +221,14 @@ local function unlockExitGates()
             prompt.Enabled = true
             prompt.ActionText = "Escapar do Manicômio"
         end
-        local beacon = workspace:FindFirstChild("Lamp_ExitRed", true)
-        if beacon and beacon:IsA("BasePart") then
-            beacon.Color = Color3.fromRGB(70, 245, 110)
-            local light = beacon:FindFirstChildWhichIsA("Light")
-            if light then
-                light.Color = Color3.fromRGB(70, 245, 110)
+        for _, beaconName in { "Lamp_ExitRed", "ExitBeacon" } do
+            local beacon = gate:FindFirstChild(beaconName, true) or workspace:FindFirstChild(beaconName, true)
+            if beacon and beacon:IsA("BasePart") then
+                beacon.Color = Color3.fromRGB(70, 245, 110)
+                local light = beacon:FindFirstChildWhichIsA("Light")
+                if light then
+                    light.Color = Color3.fromRGB(70, 245, 110)
+                end
             end
         end
     end
@@ -359,6 +363,7 @@ local function returnCarriedFuses(player: Player, reasonText: string)
                 setObjectVisible(fuseInst, true)
                 local prompt = fuseInst:FindFirstChildWhichIsA("ProximityPrompt", true)
                 if prompt then
+                    prompt:SetAttribute("AlreadyCollected", false)
                     prompt.Enabled = true
                 end
             end

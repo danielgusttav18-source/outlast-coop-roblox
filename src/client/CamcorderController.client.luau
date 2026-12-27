@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
+local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -12,6 +13,11 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 
 local localPlayer = Players.LocalPlayer
 local net = Remotes.Get()
+
+-- Esconde a lista padrão de jogadores no canto superior direito para nunca sobrepor o HUD Outlast
+pcall(function()
+    StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+end)
 
 -- Filmadora Outlast: visor em tela cheia com animação de abrir/fechar [V], Visão Noturna [F], Lanterna [L]
 local camcorderRaised = true
@@ -320,7 +326,7 @@ camTechLabel.Parent = viewfinder
 local rightPanel = Instance.new("Frame")
 rightPanel.Name = "StatusAndMissionPanel"
 rightPanel.Size = UDim2.fromOffset(296, 250)
-rightPanel.Position = UDim2.new(1, -328, 0, 62)
+rightPanel.Position = UDim2.new(1, -318, 0, 22)
 rightPanel.BackgroundColor3 = Color3.fromRGB(10, 14, 14)
 rightPanel.BackgroundTransparency = 0.44
 rightPanel.BorderSizePixel = 0

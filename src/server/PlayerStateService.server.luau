@@ -303,10 +303,24 @@ local function bindHidingSpot(inst: Instance)
     end)
 end
 
--- === SISTEMA DE PORTAS INTERATIVAS (PIVOT TWEEN CONFIÁVEL + BARULHO + IA) ===
+-- === SISTEMA DE PORTAS INTERATIVAS (SUPORTA BATENTE FIXO + WELD E PIVOTTO) ===
+local STATIC_DOOR_PARTS: { [string]: boolean } = {
+    Hinge = true,
+    FrameLeft = true,
+    FrameRight = true,
+    FrameTop = true,
+    DoorSocket = true,
+}
+
 local function setDoorLeafCollide(doorModel: Model, canCollide: boolean)
     for _, desc in doorModel:GetDescendants() do
-        if desc:IsA("BasePart") and desc.Name ~= "Hinge" and desc:GetAttribute("NoCollide") ~= true then
+        if
+            desc:IsA("BasePart")
+            and not STATIC_DOOR_PARTS[desc.Name]
+            and desc.Name ~= "DoorWindow"
+            and desc.Name ~= "Handle"
+            and desc:GetAttribute("NoCollide") ~= true
+        then
             desc.CanCollide = canCollide
         end
     end
@@ -322,12 +336,13 @@ local function toggleDoor(doorModel: Model, forceOpen: boolean?, actorPlayer: Pl
         return
     end
 
-    if doorModel.PrimaryPart ~= hinge then
+    local hasBuiltInFrame = doorModel:FindFirstChild("FrameLeft") ~= nil
+    if not hasBuiltInFrame and doorModel.PrimaryPart ~= hinge then
         doorModel.PrimaryPart = hinge
     end
 
     if not doorClosedCFrames[doorModel] then
-        doorClosedCFrames[doorModel] = doorModel:GetPivot()
+        doorClosedCFrames[doorModel] = if hasBuiltInFrame then hinge.CFrame else doorModel:GetPivot()
     end
 
     local isOpen = doorModel:GetAttribute("DoorOpen") == true
@@ -340,7 +355,6 @@ local function toggleDoor(doorModel: Model, forceOpen: boolean?, actorPlayer: Pl
     doorModel:SetAttribute("DoorOpen", targetOpen)
 
     local openAngle = (doorModel:GetAttribute("OpenAngle") :: number?) or 95
-    local startCFrame = doorModel:GetPivot()
     local targetCFrame = if targetOpen
         then doorClosedCFrames[doorModel] * CFrame.Angles(0, math.rad(openAngle), 0)
         else doorClosedCFrames[doorModel]
@@ -350,32 +364,49 @@ local function toggleDoor(doorModel: Model, forceOpen: boolean?, actorPlayer: Pl
         prompt.ActionText = if targetOpen then "Fechar Porta" else "Abrir Porta"
     end
 
+    local duration = if forceOpen then 0.26 else 0.50
     setDoorLeafCollide(doorModel, false)
 
-    local cfVal = Instance.new("CFrameValue")
-    cfVal.Value = startCFrame
-    local conn = cfVal.Changed:Connect(function(newCF: CFrame)
-        if doorModel.Parent then
-            doorModel:PivotTo(newCF)
-        end
-    end)
+    if hasBuiltInFrame then
+        local tween = TweenService:Create(
+            hinge,
+            TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+            { CFrame = targetCFrame }
+        )
+        tween:Play()
+        tween.Completed:Once(function()
+            if doorModel.Parent then
+                hinge.CFrame = targetCFrame
+                setDoorLeafCollide(doorModel, true)
+            end
+            doorTweens[doorModel] = nil
+        end)
+    else
+        local startCFrame = doorModel:GetPivot()
+        local cfVal = Instance.new("CFrameValue")
+        cfVal.Value = startCFrame
+        local conn = cfVal.Changed:Connect(function(newCF: CFrame)
+            if doorModel.Parent then
+                doorModel:PivotTo(newCF)
+            end
+        end)
 
-    local duration = if forceOpen then 0.26 else 0.50
-    local tween = TweenService:Create(
-        cfVal,
-        TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-        { Value = targetCFrame }
-    )
-    tween:Play()
-    tween.Completed:Once(function()
-        conn:Disconnect()
-        cfVal:Destroy()
-        if doorModel.Parent then
-            doorModel:PivotTo(targetCFrame)
-            setDoorLeafCollide(doorModel, true)
-        end
-        doorTweens[doorModel] = nil
-    end)
+        local tween = TweenService:Create(
+            cfVal,
+            TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+            { Value = targetCFrame }
+        )
+        tween:Play()
+        tween.Completed:Once(function()
+            conn:Disconnect()
+            cfVal:Destroy()
+            if doorModel.Parent then
+                doorModel:PivotTo(targetCFrame)
+                setDoorLeafCollide(doorModel, true)
+            end
+            doorTweens[doorModel] = nil
+        end)
+    end
 
     local radius = if forceOpen then Config.NOISE_RADIUS.DoorSlam else Config.NOISE_RADIUS.Door
     local doorCue = if forceOpen then "DoorBash" else "DoorToggle"
@@ -607,9 +638,11 @@ local function bindMedicinePickup(inst: Instance)
         if meds >= Config.MAX_MEDICINES then
             return
         end
+        prompt:SetAttribute("AlreadyCollected", true)
         prompt.Enabled = false
         player:SetAttribute("Medicines", meds + 1)
         setModelVisible(inst, false)
+        ServerBus.BroadcastAudioCue("BatteryPickup", nil, player, nil)
     end)
 end
 
@@ -629,11 +662,21 @@ local function bindBandagePickup(inst: Instance)
         end
         local bands = (player:GetAttribute("Bandages") :: number?) or 0
         if bands >= Config.MAX_BANDAGES then
+            local _, hum = getRootAndHumanoid(player)
+            if hum and hum.Health < (hum.MaxHealth - 3) then
+                prompt:SetAttribute("AlreadyCollected", true)
+                prompt.Enabled = false
+                hum.Health = math.min(hum.MaxHealth, hum.Health + Config.BANDAGE_HEAL_AMOUNT)
+                setModelVisible(inst, false)
+                ServerBus.BroadcastAudioCue("PlayerRevived", nil, player, nil)
+            end
             return
         end
+        prompt:SetAttribute("AlreadyCollected", true)
         prompt.Enabled = false
         player:SetAttribute("Bandages", bands + 1)
         setModelVisible(inst, false)
+        ServerBus.BroadcastAudioCue("BatteryPickup", nil, player, nil)
     end)
 end
 

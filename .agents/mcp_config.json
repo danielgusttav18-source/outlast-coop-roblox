@@ -4,8 +4,6 @@
       "command": "cmd.exe",
       "args": ["/c", "%LOCALAPPDATA%\\Roblox\\mcp.bat"],
       "disabledTools": [
-        "generate_avatar",
-        "generate_procedural_model",
         "upload_image"
       ]
     }

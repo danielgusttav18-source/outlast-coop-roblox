@@ -64,15 +64,18 @@ local function resolveStalker(): StalkerMotors?
         return nil
     end
 
-    local rigVer = found:GetAttribute("StalkerRigVersion")
-    if rigVer ~= "BruteV2" and rigVer ~= "BruteV3" and rigVer ~= "BruteV4" then
-        cachedModel = found
-        motors = nil
+    local root = found:FindFirstChild("HumanoidRootPart")
+    if not root or not root:IsA("BasePart") then
         return nil
     end
 
-    local root = found:FindFirstChild("HumanoidRootPart")
-    if not root or not root:IsA("BasePart") then
+    -- Verifica se o modelo tem ao menos joints R15 para animacao procedural fallback (inclusive avatares 3D reais!)
+    local rootJoint = findMotor(found, "RootJoint") or findMotor(found, "Root")
+    local leftHip = findMotor(found, "LeftHip")
+    local rightHip = findMotor(found, "RightHip")
+    if not rootJoint and not leftHip and not rightHip then
+        cachedModel = found
+        motors = nil
         return nil
     end
 
@@ -97,15 +100,15 @@ local function resolveStalker(): StalkerMotors?
     cachedModel = found
     motors = {
         Root = root,
-        RootJoint = findMotor(found, "RootJoint"),
+        RootJoint = rootJoint,
         Waist = findMotor(found, "Waist"),
         Neck = findMotor(found, "Neck"),
         LeftShoulder = findMotor(found, "LeftShoulder"),
         RightShoulder = findMotor(found, "RightShoulder"),
         LeftElbow = findMotor(found, "LeftElbow"),
         RightElbow = findMotor(found, "RightElbow"),
-        LeftHip = findMotor(found, "LeftHip"),
-        RightHip = findMotor(found, "RightHip"),
+        LeftHip = leftHip,
+        RightHip = rightHip,
         LeftKnee = findMotor(found, "LeftKnee"),
         RightKnee = findMotor(found, "RightKnee"),
         LeftChainJoint = findMotor(found, "LeftChainJoint"),

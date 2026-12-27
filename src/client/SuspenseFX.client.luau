@@ -149,25 +149,43 @@ type LampEntry = {
     Light: Light,
     BaseBrightness: number,
     BaseColor: Color3,
+    IsBroken: boolean,
     NextFlickerAt: number,
 }
 
 local lamps: { LampEntry } = {}
 
 local function registerLamp(inst: Instance)
-    if not inst:IsA("BasePart") then
+    local part: BasePart? = nil
+    local light: Light? = nil
+
+    if inst:IsA("BasePart") then
+        part = inst
+        light = inst:FindFirstChildWhichIsA("Light")
+    elseif inst:IsA("Model") then
+        light = inst:FindFirstChildWhichIsA("Light", true)
+        local tube = inst:FindFirstChild("Tube")
+        if tube and tube:IsA("BasePart") then
+            part = tube
+        elseif light and light.Parent and light.Parent:IsA("BasePart") then
+            part = light.Parent
+        end
+    end
+
+    if not part or not light then
         return
     end
-    local light = inst:FindFirstChildWhichIsA("Light")
-    if not light then
-        return
-    end
+
+    local mode = inst:GetAttribute("FlickerMode")
+    local isBroken = (mode == "Broken")
+    local baseB = (inst:GetAttribute("BaseBrightness") :: number?) or light.Brightness
     table.insert(lamps, {
-        Part = inst,
+        Part = part,
         Light = light,
-        BaseBrightness = light.Brightness,
-        BaseColor = inst.Color,
-        NextFlickerAt = os.clock() + math.random(2, 7),
+        BaseBrightness = baseB,
+        BaseColor = part.Color,
+        IsBroken = isBroken,
+        NextFlickerAt = os.clock() + (if isBroken then math.random(1, 3) else math.random(4, 10)),
     })
 end
 
@@ -211,13 +229,14 @@ task.spawn(function()
                 continue
             end
             if now >= entry.NextFlickerAt then
-                local bursts = math.random(2, 5)
+                local bursts = if entry.IsBroken then math.random(3, 6) else math.random(1, 2)
+                local dimFactor = if entry.IsBroken then 0.06 else 0.48
                 task.spawn(function()
                     for _ = 1, bursts do
                         if not entry.Part.Parent or not entry.Light.Parent then
                             return
                         end
-                        entry.Light.Brightness = entry.BaseBrightness * 0.12
+                        entry.Light.Brightness = entry.BaseBrightness * dimFactor
                         entry.Part.Color = Color3.fromRGB(45, 52, 48)
                         task.wait(0.04 + math.random() * 0.06)
                         if not entry.Part.Parent or not entry.Light.Parent then
@@ -228,34 +247,36 @@ task.spawn(function()
                         task.wait(0.05 + math.random() * 0.08)
                     end
                 end)
-                entry.NextFlickerAt = now + math.random(5, 14)
+                entry.NextFlickerAt = now + (if entry.IsBroken then math.random(3, 7) else math.random(8, 18))
             end
         end
 
         if now >= nextLightning then
             nextLightning = now + math.random(18, 34)
-            task.spawn(function()
-                local baseAmb = Lighting.OutdoorAmbient
-                local baseBright = Lighting.Brightness
-                Lighting.OutdoorAmbient = Color3.fromRGB(125, 145, 165)
-                Lighting.Brightness = 1.65
-                task.wait(0.09)
-                Lighting.OutdoorAmbient = baseAmb
-                Lighting.Brightness = baseBright
-                task.wait(0.08)
-                Lighting.OutdoorAmbient = Color3.fromRGB(95, 115, 135)
-                Lighting.Brightness = 1.25
-                task.wait(0.07)
-                Lighting.OutdoorAmbient = baseAmb
-                Lighting.Brightness = baseBright
-                if thunderSound then
-                    task.delay(0.4, function()
-                        pcall(function()
-                            thunderSound:Play()
+            if workspace:FindFirstChild("MountMassiveMap") then
+                task.spawn(function()
+                    local baseAmb = Lighting.OutdoorAmbient
+                    local baseBright = Lighting.Brightness
+                    Lighting.OutdoorAmbient = Color3.fromRGB(125, 145, 165)
+                    Lighting.Brightness = 1.65
+                    task.wait(0.09)
+                    Lighting.OutdoorAmbient = baseAmb
+                    Lighting.Brightness = baseBright
+                    task.wait(0.08)
+                    Lighting.OutdoorAmbient = Color3.fromRGB(95, 115, 135)
+                    Lighting.Brightness = 1.25
+                    task.wait(0.07)
+                    Lighting.OutdoorAmbient = baseAmb
+                    Lighting.Brightness = baseBright
+                    if thunderSound then
+                        task.delay(0.4, function()
+                            pcall(function()
+                                thunderSound:Play()
+                            end)
                         end)
-                    end)
-                end
-            end)
+                    end
+                end)
+            end
         end
 
         if now >= nextOccultEvent then

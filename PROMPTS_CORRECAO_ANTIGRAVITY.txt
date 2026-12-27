@@ -1,0 +1,87 @@
+=============================================================================
+ANTES DE MANDAR O PROMPT 1 (CHECKLIST MANUAL DE 1 MINUTO NO ROBLOX STUDIO)
+=============================================================================
+1. Garanta que "rojo serve" esta rodando no terminal e conectado no Studio.
+2. No painel Properties do Studio (NAO editavel por script):
+   - Lighting.LightingStyle = Realistic
+   - Lighting.PrioritizeLightingQuality = true
+   - Workspace.StreamingEnabled = true
+   - SoundService.AcousticSimulationEnabled = true
+3. Se o mapa continuar parecendo "chapado" no Studio:
+   File > Studio Settings > Rendering > Graphics Mode = Vulkan (e reinicie o Studio).
+
+=============================================================================
+PROMPT 1: RECONSTRUIR PLANTA SELADA (ZERO BURACO/PORTA TORTA) + PBR NO PISO/PAREDE
+=============================================================================
+Cole no Google Antigravity (conversa limpa com /clear):
+
+Rode "node ./scripts/post_edit_check.mjs" para confirmar que SearchableContainerService.server.luau passou sem erros.
+Depois, usando o MCP Roblox_Studio (passe studio_id) em datamodel_type = "Edit":
+1. Liste o nivel 1 do Workspace (search_game_tree depth 1) e apague qualquer pasta antiga de mapa quebrado (deixando Terrain e Camera intactos).
+2. Execute o arquivo scripts/rebuild_asylum_shell.luau em Edit para montar a planta selada de 2 andares (escada fechada nas 4 paredes, portas exatas nos batentes, gavetas deslizantes e armarios de vidro).
+3. Chame generate_material 4 vezes para criar MaterialVariants PBR realistas em MaterialService:
+   - "dirty cracked hospital ceramic floor tiles with dark grout and grime" (base CeramicTiles)
+   - "weathered damp peeling hospital plaster wall" (base Plaster)
+   - "aged institutional dark green concrete lower wall with scuff marks" (base Concrete)
+   - "wet stained dark basement concrete floor" (base Concrete)
+4. Rode 1 unico execute_luau em Edit (com ChangeHistoryService) aplicando cada MaterialVariant nos BaseParts de OutlastAsylumMap.Architecture conforme o atributo SurfaceRole ("HospitalFloor", "HospitalWallUpper", "HospitalWallLower", "BasementFloor", "BasementWall", "AsylumCeiling").
+5. Tire 2 screen_capture direcionadas: uma olhando para a porta "ESCADA - PORAO" + escada descendo, e outra dentro da Enfermaria. Me mostre o resultado.
+
+=============================================================================
+ANTES DO PROMPT 2 (ECONOMIA DE TOKENS)
+=============================================================================
+/compact Mantenha apenas o studio_id e os nomes dos MaterialVariants aplicados.
+
+=============================================================================
+PROMPT 2: FAZER O "GORDAO" 3D REAL (PROIBIDO BOLINHA / PRIMITIVAS!)
+=============================================================================
+Cole no Google Antigravity:
+
+REGRA RIGIDA: E PROIBIDO construir o monstro com Part, Ball ou Cylinder.
+Usando o MCP Roblox_Studio (passe studio_id) em datamodel_type = "Edit":
+1. Chame generate_avatar com o prompt seguro:
+   "Massive heavy-set scarred asylum brute, bald muscular giant with broad hunched shoulders, weathered torn dark asylum inmate jumpsuit straps, dark heavy work boots, rusted iron wrist cuffs, gritty realistic survival horror style"
+   (Se generate_avatar nao estiver disponivel ou falhar, use search_asset buscando um rig R15 horror brute/monster realista na Creator Store, insira com insert_asset e APAGUE todos os Scripts/LocalScripts/ModuleScripts internos antes de usar.)
+2. Chame generate_mesh para gerar 1 malha 3D realista de "heavy rusted broken iron chain hanging vertically" e prenda 1 clone soldado em LeftLowerArm e outro em RightLowerArm pendurados verticalmente para baixo (eixo -Y, nunca saindo a 45 graus), Massless = true, CanCollide = false.
+3. Em 1 unico execute_luau (com ChangeHistoryService):
+   - Apague o Workspace.Stalker antigo de bolinhas.
+   - Renomeie o avatar R15 real para "Stalker" no Workspace, posicione em Vector3.new(18, 0.5, 0), escale para altura total de 7.4 studs (para passar nas portas de 9 studs), defina ModelStreamingMode = Atomic, Humanoid.DisplayDistanceType = None, adicione AudioEmitter (AcousticSimulationEnabled = true) em UpperTorso e os atributos AIState="Patrol", AttackSeq=0, BashSeq=0, UseAssetAnimations=false.
+4. Tire uma screen_capture de perto de frente para Workspace.Stalker e rode scripts/audit_map_geometry.luau confirmando ZERO erro no Stalker.
+
+=============================================================================
+ANTES DO PROMPT 3 (ECONOMIA DE TOKENS)
+=============================================================================
+/clear
+
+=============================================================================
+PROMPT 3: MOVEIS 3D REAIS NOS SOCKETS (MACA, CADEIRA DE RODAS, PORTAS, GERADOR, CALDEIRAS)
+=============================================================================
+Cole no Google Antigravity:
+
+Usando o MCP Roblox_Studio (passe studio_id) em datamodel_type = "Edit", substitua os placeholders de OutlastAsylumMap por malhas 3D reais geradas com generate_mesh (ou search_asset + insert_asset removendo TODOS os scripts internos). E PROIBIDO deixar blocos/primitivas nos moveis principais.
+Gere 1 modelo 3D realista por categoria e clone encaixando EXATAMENTE no CFrame e Size do respectivo SocketBounds / DoorSocket (base apoiada no piso, sem flutuar e sem atravessar parede):
+1. "vintage weathered hospital metal gurney bed with stained mattress and rails" -> aplicar em todos os modelos com MeshCategory = "HospitalGurney"
+2. "rusted vintage hospital wheelchair with spoked wheels and worn leather seat" -> aplicar em MeshCategory = "Wheelchair"
+3. "heavy industrial rusty diesel backup generator with exhaust pipe and control gauge box" -> aplicar em MainGenerator (preservando FuseLED_1..3 e ProximityPrompt)
+4. "large rusted industrial iron boiler tank with pipes and pressure gauges" -> aplicar em MeshCategory = "IndustrialBoiler"
+5. "worn heavy metal asylum hospital door with small wired glass window and steel handle" -> substituir o visual do Panel dentro de cada HorrorDoor em OutlastAsylumMap.Doors (preservando Hinge, WeldConstraint, PathfindingModifier Label="HorrorDoor" PassThrough=true e ProximityPrompt)
+6. "aged metal industrial storage shelf unit with old boxes and medical jars" -> aplicar em MeshCategory = "MetalShelf"
+7. Em todos os SearchableDrawer e GlassCabinet, verifique que os itens de HiddenLoot continuam dentro das gavetas/armarios e que os ProximityPrompts dos itens comecam desativados ate abrir.
+Tire 3 screen_capture (Enfermaria, Corredor com Cadeira de Rodas/Portas, Sala do Gerador) e rode scripts/audit_map_geometry.luau.
+
+=============================================================================
+ANTES DO PROMPT 4 (ECONOMIA DE TOKENS)
+=============================================================================
+/clear
+
+=============================================================================
+PROMPT 4: AUDITORIA FINAL + PLAYTEST DE GAVETAS, ARMARIOS DE VIDRO E ESCADA
+=============================================================================
+Cole no Google Antigravity:
+
+1. Rode scripts/audit_map_geometry.luau em Edit e corrija qualquer [FAIL] restante.
+2. Inicie um playtest (start_stop_play), aguarde 4 segundos e leia get_console_output (corrija no disco qualquer erro de Luau).
+3. Via execute_luau em Server, confirme que:
+   - Todos os SearchableDrawer e GlassCabinet iniciaram fechados com prompts de HiddenLoot desativados.
+   - Workspace.Stalker possui MeshParts reais e esta se movendo sem travar.
+4. Encerre o playtest (start_stop_play) e me devolva o resumo do audit + print final.
