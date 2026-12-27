@@ -15,6 +15,7 @@ type PlayerState = {
     Status: "Alive" | "Downed" | "Dead",
     BleedoutRemaining: number,
     Battery: number,
+    Sanity: number,
     NightVision: boolean,
     HideInfo: ServerBus.HideInfo,
     LastSpottedAt: number,
@@ -52,6 +53,7 @@ local function syncPlayerAttributes(player: Player, st: PlayerState)
     player:SetAttribute("Status", st.Status)
     player:SetAttribute("IsHidden", st.HideInfo.IsHidden)
     player:SetAttribute("Battery", math.floor(st.Battery + 0.5))
+    player:SetAttribute("Sanity", math.floor(st.Sanity + 0.5))
     player:SetAttribute("NightVision", st.NightVision)
 end
 
@@ -474,7 +476,19 @@ ServerBus.GetAliveAndActivePlayers = function(): { Player }
     return result
 end
 
--- === REMOTES DE CLIENTE (VISÃO NOTURNA, BATERIA, AGACHAR, SAIR DO ARMÁRIO) ===
+ServerBus.DrainPlayerSanity = function(player: Player, amount: number)
+    local st = states[player]
+    if not st or st.Status ~= "Alive" then
+        return
+    end
+    if amount <= 0 or amount ~= amount or amount == math.huge then
+        return
+    end
+    st.Sanity = math.max(0, st.Sanity - amount)
+    player:SetAttribute("Sanity", math.floor(st.Sanity + 0.5))
+end
+
+-- === REMOTES DE CLIENTE (VISÃO NOTURNA, BATERIA, REMÉDIO, BANDANA, COFRES) ===
 net.ToggleNightVision.OnServerEvent:Connect(function(player: Player, wantEnabled: unknown)
     if typeof(wantEnabled) ~= "boolean" then
         return
@@ -517,6 +531,24 @@ net.InteractRequest.OnServerEvent:Connect(function(player: Player, action: unkno
                 net.BatteryUpdated:FireClient(player, st.Battery, st.NightVision)
             end
         end
+    elseif action == "UseMedicine" then
+        if st.Status == "Alive" then
+            local meds = (player:GetAttribute("Medicines") :: number?) or 0
+            if meds > 0 and st.Sanity < (Config.MAX_SANITY - 3) then
+                player:SetAttribute("Medicines", meds - 1)
+                st.Sanity = math.min(Config.MAX_SANITY, st.Sanity + Config.MEDICINE_RESTORE_SANITY)
+                syncPlayerAttributes(player, st)
+            end
+        end
+    elseif action == "UseBandage" then
+        if st.Status == "Alive" then
+            local bandages = (player:GetAttribute("Bandages") :: number?) or 0
+            local _, hum = getRootAndHumanoid(player)
+            if bandages > 0 and hum and hum.Health < (hum.MaxHealth - 3) then
+                player:SetAttribute("Bandages", bandages - 1)
+                hum.Health = math.min(hum.MaxHealth, hum.Health + Config.BANDAGE_HEAL_AMOUNT)
+            end
+        end
     elseif action == "DistractionWhistle" then
         if st.Status == "Alive" then
             local now = os.clock()
@@ -528,6 +560,138 @@ net.InteractRequest.OnServerEvent:Connect(function(player: Player, action: unkno
             if root then
                 ServerBus.EmitNoise(root.Position, Config.NOISE_RADIUS.Distraction, "Distraction", player)
             end
+        end
+    end
+end)
+
+-- === COFRES INTERATIVOS COM SENHA ===
+local function setModelVisible(inst: Instance, visible: boolean)
+    local t = if visible then 0 else 1
+    if inst:IsA("BasePart") then
+        inst.Transparency = t
+        inst.CanCollide = visible
+    end
+    for _, d in inst:GetDescendants() do
+        if d:IsA("BasePart") then
+            d.Transparency = t
+            d.CanCollide = visible
+        end
+    end
+end
+
+local function bindMedicinePickup(inst: Instance)
+    if boundWorldObjects[inst] then
+        return
+    end
+    local prompt = inst:FindFirstChildWhichIsA("ProximityPrompt", true)
+    if not prompt then
+        return
+    end
+    boundWorldObjects[inst] = true
+    prompt.Triggered:Connect(function(player: Player)
+        local st = states[player]
+        if not st or st.Status ~= "Alive" then
+            return
+        end
+        local meds = (player:GetAttribute("Medicines") :: number?) or 0
+        if meds >= Config.MAX_MEDICINES then
+            return
+        end
+        prompt.Enabled = false
+        player:SetAttribute("Medicines", meds + 1)
+        setModelVisible(inst, false)
+    end)
+end
+
+local function bindBandagePickup(inst: Instance)
+    if boundWorldObjects[inst] then
+        return
+    end
+    local prompt = inst:FindFirstChildWhichIsA("ProximityPrompt", true)
+    if not prompt then
+        return
+    end
+    boundWorldObjects[inst] = true
+    prompt.Triggered:Connect(function(player: Player)
+        local st = states[player]
+        if not st or st.Status ~= "Alive" then
+            return
+        end
+        local bands = (player:GetAttribute("Bandages") :: number?) or 0
+        if bands >= Config.MAX_BANDAGES then
+            return
+        end
+        prompt.Enabled = false
+        player:SetAttribute("Bandages", bands + 1)
+        setModelVisible(inst, false)
+    end)
+end
+
+local function bindSafe(inst: Instance)
+    if boundWorldObjects[inst] or not inst:IsA("Model") then
+        return
+    end
+    local prompt = inst:FindFirstChildWhichIsA("ProximityPrompt", true)
+    if not prompt then
+        return
+    end
+    boundWorldObjects[inst] = true
+    prompt.Triggered:Connect(function(player: Player)
+        local st = states[player]
+        if not st or st.Status ~= "Alive" or inst:GetAttribute("Unlocked") == true then
+            return
+        end
+        local safeId = (inst:GetAttribute("SafeId") :: string?) or inst.Name
+        local hint = (inst:GetAttribute("CodeHint") :: string?) or "Procure a senha nos bilhetes próximos."
+        net.SafePromptOpened:FireClient(player, safeId, hint)
+    end)
+end
+
+net.SafeUnlockRequest.OnServerEvent:Connect(function(player: Player, safeId: unknown, code: unknown)
+    if typeof(safeId) ~= "string" or typeof(code) ~= "string" then
+        return
+    end
+    local st = states[player]
+    if not st or st.Status ~= "Alive" then
+        return
+    end
+    local expected = (Config.SAFE_CODES :: { [string]: string })[safeId]
+    if not expected then
+        return
+    end
+
+    for _, inst in CollectionService:GetTagged(Config.TAGS.Safe) do
+        if inst:IsA("Model") and ((inst:GetAttribute("SafeId") :: string?) or inst.Name) == safeId then
+            if inst:GetAttribute("Unlocked") == true then
+                return
+            end
+            local root = getRootAndHumanoid(player)
+            if not root or (root.Position - inst:GetPivot().Position).Magnitude > 14 then
+                return
+            end
+            if code == expected then
+                inst:SetAttribute("Unlocked", true)
+                local door = inst:FindFirstChild("SafeDoor")
+                if door and door:IsA("BasePart") then
+                    door.Transparency = 0.85
+                    door.CanCollide = false
+                end
+                local prompt = inst:FindFirstChildWhichIsA("ProximityPrompt", true)
+                if prompt then
+                    prompt.Enabled = false
+                end
+                -- Recompensa do cofre: pilha + remédio + bandana + libera itens internos
+                local spare = (player:GetAttribute("SpareBatteries") :: number?) or 0
+                player:SetAttribute("SpareBatteries", math.min(Config.MAX_SPARE_BATTERIES, spare + 1))
+                local meds = (player:GetAttribute("Medicines") :: number?) or 0
+                player:SetAttribute("Medicines", math.min(Config.MAX_MEDICINES, meds + 1))
+                local bands = (player:GetAttribute("Bandages") :: number?) or 0
+                player:SetAttribute("Bandages", math.min(Config.MAX_BANDAGES, bands + 1))
+                net.SafePromptOpened:FireClient(player, safeId, "UNLOCKED")
+            else
+                net.SafePromptOpened:FireClient(player, safeId, "WRONG")
+            end
+            return
         end
     end
 end)
@@ -554,12 +718,15 @@ local function onPlayerAdded(player: Player)
         return
     end
     player:SetAttribute("SpareBatteries", Config.SPARE_BATTERIES_START)
+    player:SetAttribute("Medicines", Config.START_MEDICINES)
+    player:SetAttribute("Bandages", Config.START_BANDAGES)
     player:SetAttribute("CarriedFuses", 0)
     player:SetAttribute("IsCrouched", false)
     states[player] = {
         Status = "Alive",
         BleedoutRemaining = Config.BLEEDOUT_SECONDS,
         Battery = Config.BATTERY_START,
+        Sanity = Config.MAX_SANITY,
         NightVision = false,
         HideInfo = { IsHidden = false, SpotModel = nil, EnteredAt = 0, EnteredInSight = false },
         LastSpottedAt = -999,
@@ -595,7 +762,7 @@ Players.PlayerRemoving:Connect(function(player: Player)
     states[player] = nil
 end)
 
--- Loop de 0.5s: dreno de bateria da visão noturna e temporizador de sangramento (Downed)
+-- Loop de 0.5s: dreno de bateria da visão noturna, sanidade e sangramento (Downed)
 task.spawn(function()
     local STEP = 0.5
     while true do
@@ -605,13 +772,27 @@ task.spawn(function()
                 continue
             end
 
-            if st.NightVision and st.Status == "Alive" then
-                st.Battery = math.max(0, st.Battery - Config.NV_DRAIN_PER_SEC * STEP)
-                if st.Battery <= 0 then
-                    st.NightVision = false
+            if st.Status == "Alive" then
+                if st.NightVision then
+                    st.Battery = math.max(0, st.Battery - Config.NV_DRAIN_PER_SEC * STEP)
+                    if st.Battery <= 0 then
+                        st.NightVision = false
+                    end
+                    net.BatteryUpdated:FireClient(player, st.Battery, st.NightVision)
+                end
+
+                -- Dreno lento de sanidade no escuro (diminui se estiver com visão noturna ou escondido lá fora)
+                local root = getRootAndHumanoid(player)
+                if root and root.Position.X > -112 then
+                    local drain = if st.NightVision
+                        then Config.SANITY_DRAIN_DARK_PER_SEC * 0.35
+                        else Config.SANITY_DRAIN_DARK_PER_SEC
+                    st.Sanity = math.max(0, st.Sanity - drain * STEP)
+                else
+                    st.Sanity =
+                        math.min(Config.MAX_SANITY, st.Sanity + Config.SANITY_REGEN_SAFE_PER_SEC * STEP)
                 end
                 syncPlayerAttributes(player, st)
-                net.BatteryUpdated:FireClient(player, st.Battery, st.NightVision)
             end
 
             if st.Status == "Downed" then
@@ -630,5 +811,17 @@ end
 for _, inst in CollectionService:GetTagged(Config.TAGS.Door) do
     bindDoor(inst)
 end
+for _, inst in CollectionService:GetTagged(Config.TAGS.Medicine) do
+    bindMedicinePickup(inst)
+end
+for _, inst in CollectionService:GetTagged(Config.TAGS.Bandage) do
+    bindBandagePickup(inst)
+end
+for _, inst in CollectionService:GetTagged(Config.TAGS.Safe) do
+    bindSafe(inst)
+end
 CollectionService:GetInstanceAddedSignal(Config.TAGS.HidingSpot):Connect(bindHidingSpot)
 CollectionService:GetInstanceAddedSignal(Config.TAGS.Door):Connect(bindDoor)
+CollectionService:GetInstanceAddedSignal(Config.TAGS.Medicine):Connect(bindMedicinePickup)
+CollectionService:GetInstanceAddedSignal(Config.TAGS.Bandage):Connect(bindBandagePickup)
+CollectionService:GetInstanceAddedSignal(Config.TAGS.Safe):Connect(bindSafe)

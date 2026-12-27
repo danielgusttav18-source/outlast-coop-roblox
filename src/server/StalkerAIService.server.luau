@@ -11,7 +11,7 @@ local ServerBus = require(script.Parent.ServerBus)
 
 local net = Remotes.Get()
 
-type AIState = "Patrol" | "Investigate" | "Chase" | "CheckLocker"
+type AIState = "Patrol" | "Investigate" | "Chase" | "CheckLocker" | "Possessed"
 
 local stalkerModel: Model? = nil
 local stalkerRoot: BasePart? = nil
@@ -24,24 +24,57 @@ local investigatePoint: Vector3? = nil
 local lastSeenPosition: Vector3? = nil
 local lastSightTime = 0
 local lastAttackTime = 0
+local lastCalloutTime = 0
 local investigateExpireTime = 0
+local isPossessed = false
 
 local waypoints: { PathWaypoint } = {}
 local waypointIndex = 1
 local lastPathCompute = 0
 local patrolIndex = 1
 
+-- Watchdog anti-travamento: impede o Gordão de ficar parado sem fazer nada
+local lastProgressPos: Vector3? = nil
+local lastProgressTime = os.clock()
+
 local activePath = PathfindingService:CreatePath({
-    AgentRadius = 2.2,
+    AgentRadius = 1.65,
     AgentHeight = 8.0,
     AgentCanJump = false,
     AgentCanClimb = false,
     WaypointSpacing = 4,
     Costs = {
         HorrorDoor = 2,
+        SqueezeGap = math.huge,
         RestrictedZone = math.huge,
     },
 })
+
+local function setState(newState: AIState)
+    if currentState == newState then
+        return
+    end
+    local prev = currentState
+    currentState = newState
+    workspace:SetAttribute("StalkerState", newState)
+    if newState == "Chase" and prev ~= "Chase" then
+        net.StalkerEventFx:FireAllClients("ChaseStart")
+    elseif prev == "Chase" and newState ~= "Chase" then
+        net.StalkerEventFx:FireAllClients("ChaseEnd")
+    end
+end
+
+local function emitLittlePigCallout(force: boolean?)
+    local now = os.clock()
+    if not force and (now - lastCalloutTime) < Config.STALKER.CalloutCooldown then
+        return
+    end
+    if not stalkerRoot then
+        return
+    end
+    lastCalloutTime = now
+    net.StalkerEventFx:FireAllClients("LittlePig", stalkerRoot.Position)
+end
 
 local function lockNetworkOwnership(model: Model)
     for _, desc in model:GetDescendants() do
@@ -67,23 +100,36 @@ local function findStalker(): boolean
             stalkerModel = found
             stalkerRoot = root
             stalkerHumanoid = hum
+            hum.RequiresNeck = false
             lockNetworkOwnership(found)
+            workspace:SetAttribute("StalkerState", currentState)
             return true
         end
     end
     return false
 end
 
-local function getPatrolPositions(): { Vector3 }
-    local nodes: { Vector3 } = {}
+local function getPatrolPositions(preferSameFloorY: number?): { Vector3 }
+    local allNodes: { Vector3 } = {}
+    local sameFloorNodes: { Vector3 } = {}
     for _, inst in CollectionService:GetTagged(Config.TAGS.PatrolNode) do
+        local pos: Vector3? = nil
         if inst:IsA("BasePart") then
-            table.insert(nodes, inst.Position)
+            pos = inst.Position
         elseif inst:IsA("Model") then
-            table.insert(nodes, inst:GetPivot().Position)
+            pos = inst:GetPivot().Position
+        end
+        if pos then
+            table.insert(allNodes, pos)
+            if preferSameFloorY and math.abs(pos.Y - preferSameFloorY) < 7 then
+                table.insert(sameFloorNodes, pos)
+            end
         end
     end
-    return nodes
+    if preferSameFloorY and #sameFloorNodes >= 2 then
+        return sameFloorNodes
+    end
+    return allNodes
 end
 
 local function findNearestDoor(position: Vector3, maxDist: number): Model?
@@ -91,8 +137,12 @@ local function findNearestDoor(position: Vector3, maxDist: number): Model?
     local bestDist = maxDist
     for _, inst in CollectionService:GetTagged(Config.TAGS.Door) do
         if inst:IsA("Model") then
-            local dist = (inst:GetPivot().Position - position).Magnitude
-            if dist < bestDist then
+            local hinge = inst:FindFirstChild("Hinge")
+            local doorPos = if hinge and hinge:IsA("BasePart")
+                then hinge.Position
+                else inst:GetPivot().Position
+            local dist = (doorPos - position).Magnitude
+            if dist < bestDist and math.abs(doorPos.Y - position.Y) < 8 then
                 bestDist = dist
                 best = inst
             end
@@ -101,9 +151,9 @@ local function findNearestDoor(position: Vector3, maxDist: number): Model?
     return best
 end
 
-local function computePathTo(goal: Vector3)
+local function computePathTo(goal: Vector3): boolean
     if not stalkerRoot then
-        return
+        return false
     end
     lastPathCompute = os.clock()
     local ok = pcall(function()
@@ -112,10 +162,11 @@ local function computePathTo(goal: Vector3)
     if ok and activePath.Status == Enum.PathStatus.Success then
         waypoints = activePath:GetWaypoints()
         waypointIndex = if #waypoints >= 2 then 2 else 1
-    else
-        waypoints = {}
-        waypointIndex = 1
+        return true
     end
+    waypoints = {}
+    waypointIndex = 1
+    return false
 end
 
 activePath.Blocked:Connect(function(blockedWaypointIndex: number)
@@ -137,6 +188,11 @@ local function hasLineOfSightToPlayer(player: Player): boolean
         return false
     end
 
+    -- Ignora jogadores que ainda estão lá fora no estacionamento da chegada
+    if pRoot.Position.X < -118 then
+        return false
+    end
+
     local hideInfo = if ServerBus.GetHideInfo then ServerBus.GetHideInfo(player) else nil
     if hideInfo and hideInfo.IsHidden then
         return false
@@ -153,7 +209,7 @@ local function hasLineOfSightToPlayer(player: Player): boolean
 
     local dir = toTarget.Unit
     local dot = stalkerRoot.CFrame.LookVector:Dot(dir)
-    if dot < Config.STALKER.VisionHalfAngleCos and dist > 9 then
+    if dot < Config.STALKER.VisionHalfAngleCos and dist > 11 then
         return false
     end
 
@@ -193,7 +249,10 @@ local function scanForTargets(): Player?
 end
 
 ServerBus.OnNoise(function(event: ServerBus.NoiseEvent)
-    if not stalkerRoot then
+    if isPossessed or not stalkerRoot then
+        return
+    end
+    if event.Position.X < -118 then
         return
     end
     local dist = (event.Position - stalkerRoot.Position).Magnitude
@@ -205,11 +264,44 @@ ServerBus.OnNoise(function(event: ServerBus.NoiseEvent)
         return
     end
 
-    currentState = "Investigate"
+    setState("Investigate")
     investigatePoint = event.Position
-    investigateExpireTime = os.clock() + Config.STALKER.InvestigateWaitSeconds + 6
+    investigateExpireTime = os.clock() + Config.STALKER.InvestigateWaitSeconds + 8
     lastPathCompute = 0
+    if event.Kind == "Generator" or event.Kind == "DoorBash" or event.Kind == "Distraction" then
+        emitLittlePigCallout(false)
+    end
 end)
+
+ServerBus.SetStalkerPossessed = function(possessed: boolean)
+    isPossessed = possessed
+    if possessed then
+        setState("Possessed")
+        targetPlayer = nil
+        targetLocker = nil
+        investigatePoint = nil
+        waypoints = {}
+        if stalkerModel then
+            stalkerModel:SetAttribute("PossessedByWalrider", true)
+        end
+        if stalkerHumanoid and stalkerRoot then
+            stalkerHumanoid.WalkSpeed = 0
+            stalkerHumanoid:MoveTo(stalkerRoot.Position)
+        end
+    else
+        if stalkerModel then
+            stalkerModel:SetAttribute("PossessedByWalrider", false)
+        end
+        setState("Patrol")
+    end
+end
+
+ServerBus.GetStalkerPosition = function(): Vector3?
+    if stalkerRoot and stalkerRoot.Parent then
+        return stalkerRoot.Position
+    end
+    return nil
+end
 
 local function stepMovement()
     if not stalkerRoot or not stalkerHumanoid then
@@ -223,8 +315,8 @@ local function stepMovement()
     local flatDelta =
         Vector3.new(wp.Position.X - stalkerRoot.Position.X, 0, wp.Position.Z - stalkerRoot.Position.Z)
 
-    if wp.Label == "HorrorDoor" and flatDelta.Magnitude < 6.5 then
-        local door = findNearestDoor(wp.Position, 7.0)
+    if wp.Label == "HorrorDoor" and flatDelta.Magnitude < 7.0 then
+        local door = findNearestDoor(wp.Position, 7.5)
         if door and ServerBus.OpenDoorByAI then
             ServerBus.OpenDoorByAI(door)
         end
@@ -240,7 +332,7 @@ local function stepMovement()
     end
 end
 
-local function updateProximityStatic()
+local function updateProximityAndSanity()
     if not stalkerRoot then
         return
     end
@@ -250,15 +342,52 @@ local function updateProximityStatic()
         local pRoot = if char then char:FindFirstChild("HumanoidRootPart") else nil
         if pRoot and pRoot:IsA("BasePart") then
             local dist = (pRoot.Position - stalkerRoot.Position).Magnitude
-            local intensity = math.clamp(1 - (dist / maxRange), 0, 1)
+            local intensity = if isPossessed then 0 else math.clamp(1 - (dist / maxRange), 0, 1)
             net.StalkerProximity:FireClient(player, intensity)
+            if intensity > 0.35 and ServerBus.DrainPlayerSanity then
+                ServerBus.DrainPlayerSanity(
+                    player,
+                    Config.SANITY_DRAIN_NEAR_MONSTER_PER_SEC * 0.25 * intensity
+                )
+            end
         end
     end
 end
 
--- Loop principal da IA (10 Hz para decisão + movimento contínuo)
+local function chooseNextPatrolNode(sameFloorOnly: boolean)
+    if not stalkerRoot then
+        return
+    end
+    local nodes = getPatrolPositions(if sameFloorOnly then stalkerRoot.Position.Y else nil)
+    if #nodes == 0 then
+        return
+    end
+    -- Escolhe um nó diferente e distante do atual para manter patrulha dinâmica
+    local bestIdx = (patrolIndex % #nodes) + 1
+    for _ = 1, 5 do
+        local candidate = math.random(1, #nodes)
+        if (nodes[candidate] - stalkerRoot.Position).Magnitude > 16 then
+            bestIdx = candidate
+            break
+        end
+    end
+    patrolIndex = bestIdx
+    if not computePathTo(nodes[patrolIndex]) then
+        -- Fallback para outro nó no mesmo andar
+        local localNodes = getPatrolPositions(stalkerRoot.Position.Y)
+        if #localNodes > 0 then
+            local pick = localNodes[math.random(1, #localNodes)]
+            if not computePathTo(pick) and stalkerHumanoid then
+                stalkerHumanoid:MoveTo(pick)
+            end
+        end
+    end
+end
+
+-- Loop principal da IA (10 Hz para decisão + watchdog anti-travamento)
 task.spawn(function()
     local nextStaticBroadcast = 0
+    local nextAmbientPatrolCallout = os.clock() + 18
 
     while true do
         task.wait(0.1)
@@ -269,15 +398,42 @@ task.spawn(function()
         local now = os.clock()
 
         if now >= nextStaticBroadcast then
-            nextStaticBroadcast = now + 0.2
-            updateProximityStatic()
+            nextStaticBroadcast = now + 0.25
+            updateProximityAndSanity()
+        end
+
+        if isPossessed then
+            continue
+        end
+
+        -- Watchdog anti-travamento: se o Gordão ficar preso por > 2.2s, destrava e escolhe nova rota
+        if not lastProgressPos or (stalkerRoot.Position - lastProgressPos).Magnitude > 1.6 then
+            lastProgressPos = stalkerRoot.Position
+            lastProgressTime = now
+        elseif (now - lastProgressTime) > 2.2 then
+            lastProgressTime = now
+            lastProgressPos = stalkerRoot.Position
+            if currentState == "Investigate" then
+                investigatePoint = nil
+                setState("Patrol")
+            elseif currentState == "Chase" and (now - lastSightTime) > 1.8 then
+                -- Jogador provavelmente escapou por passagem estreita!
+                emitLittlePigCallout(false)
+                setState("Patrol")
+                targetPlayer = nil
+            end
+            chooseNextPatrolNode(true)
         end
 
         local spotted = scanForTargets()
         if spotted then
+            local newlySpotted = (currentState ~= "Chase" or targetPlayer ~= spotted)
             targetPlayer = spotted
-            currentState = "Chase"
+            setState("Chase")
             lastSightTime = now
+            if newlySpotted then
+                emitLittlePigCallout(false)
+            end
             if ServerBus.MarkPlayerSpotted then
                 ServerBus.MarkPlayerSpotted(spotted)
             end
@@ -296,11 +452,11 @@ task.spawn(function()
             local hideInfo = if ServerBus.GetHideInfo then ServerBus.GetHideInfo(targetPlayer) else nil
             if hideInfo and hideInfo.IsHidden and hideInfo.SpotModel then
                 if hideInfo.EnteredInSight then
-                    currentState = "CheckLocker"
+                    setState("CheckLocker")
                     targetLocker = hideInfo.SpotModel
                     lastPathCompute = 0
                 else
-                    currentState = "Investigate"
+                    setState("Investigate")
                     investigatePoint = lastSeenPosition
                     investigateExpireTime = now + Config.STALKER.InvestigateWaitSeconds
                     targetPlayer = nil
@@ -313,8 +469,9 @@ task.spawn(function()
             local alive = if ServerBus.IsPlayerAlive then ServerBus.IsPlayerAlive(targetPlayer) else false
 
             if not alive or not pRoot or not pRoot:IsA("BasePart") then
-                currentState = "Patrol"
+                setState("Patrol")
                 targetPlayer = nil
+                chooseNextPatrolNode(true)
                 continue
             end
 
@@ -322,6 +479,8 @@ task.spawn(function()
             if distToTarget <= Config.STALKER.AttackRange then
                 if (now - lastAttackTime) >= Config.STALKER.AttackCooldown then
                     lastAttackTime = now
+                    net.StalkerEventFx:FireAllClients("AttackSwing", stalkerRoot.Position)
+                    emitLittlePigCallout(false)
                     if ServerBus.DamagePlayer then
                         ServerBus.DamagePlayer(targetPlayer, Config.STALKER.AttackDamage, "Stalker")
                     end
@@ -329,16 +488,22 @@ task.spawn(function()
             end
 
             if (now - lastSightTime) > Config.STALKER.LoseSightSeconds then
-                currentState = "Investigate"
+                setState("Investigate")
                 investigatePoint = lastSeenPosition or pRoot.Position
                 investigateExpireTime = now + Config.STALKER.InvestigateWaitSeconds
                 targetPlayer = nil
-            elseif spotted == targetPlayer and distToTarget <= 14 then
-                -- Perseguição direta em linha de visão curta para evitar pausa antes do ataque
+            elseif
+                spotted == targetPlayer
+                and distToTarget <= 13
+                and math.abs(pRoot.Position.Y - stalkerRoot.Position.Y) < 4
+            then
                 stalkerHumanoid:MoveTo(pRoot.Position)
                 usedDirectChase = true
             elseif (now - lastPathCompute) >= Config.STALKER.PathRecomputeInterval then
-                computePathTo(pRoot.Position)
+                if not computePathTo(pRoot.Position) then
+                    -- Não conseguiu caminho (ex: jogador entrou em passagem estreita)
+                    emitLittlePigCallout(false)
+                end
             end
         elseif currentState == "CheckLocker" and targetLocker and targetPlayer then
             stalkerHumanoid.WalkSpeed = Config.STALKER.InvestigateSpeed
@@ -348,9 +513,11 @@ task.spawn(function()
                 else targetLocker:GetPivot().Position
 
             local dist = (goalPos - stalkerRoot.Position).Magnitude
-            if dist <= 6.5 then
+            if dist <= 6.8 then
                 local currentHide = if ServerBus.GetHideInfo then ServerBus.GetHideInfo(targetPlayer) else nil
                 if currentHide and currentHide.IsHidden and currentHide.SpotModel == targetLocker then
+                    net.StalkerEventFx:FireAllClients("LockerGrab", stalkerRoot.Position)
+                    emitLittlePigCallout(true)
                     if ServerBus.ForceExitLocker then
                         ServerBus.ForceExitLocker(targetPlayer, true)
                     end
@@ -359,13 +526,13 @@ task.spawn(function()
                     end
                     lastAttackTime = now
                     targetLocker = nil
-                    currentState = "Chase"
+                    setState("Chase")
                     lastSightTime = now
                 else
                     targetLocker = nil
                     targetPlayer = nil
-                    currentState = "Patrol"
-                    lastPathCompute = 0
+                    setState("Patrol")
+                    chooseNextPatrolNode(true)
                 end
             elseif (now - lastPathCompute) >= Config.STALKER.PathRecomputeInterval then
                 computePathTo(goalPos)
@@ -373,32 +540,41 @@ task.spawn(function()
         elseif currentState == "Investigate" and investigatePoint then
             stalkerHumanoid.WalkSpeed = Config.STALKER.InvestigateSpeed
             local dist = (investigatePoint - stalkerRoot.Position).Magnitude
-            if dist <= 5.0 or now >= investigateExpireTime then
+            if dist <= 5.5 or now >= investigateExpireTime then
                 investigatePoint = nil
-                currentState = "Patrol"
-                lastPathCompute = 0
+                setState("Patrol")
+                chooseNextPatrolNode(true)
             elseif (now - lastPathCompute) >= 0.8 then
-                computePathTo(investigatePoint)
+                if not computePathTo(investigatePoint) then
+                    investigatePoint = nil
+                    setState("Patrol")
+                    chooseNextPatrolNode(true)
+                end
             end
         else
             stalkerHumanoid.WalkSpeed = Config.STALKER.PatrolSpeed
-            local nodes = getPatrolPositions()
+            if now >= nextAmbientPatrolCallout then
+                nextAmbientPatrolCallout = now + math.random(20, 34)
+                emitLittlePigCallout(false)
+            end
+            local nodes = getPatrolPositions(nil)
             if #nodes > 0 then
                 if patrolIndex > #nodes then
                     patrolIndex = 1
                 end
                 local goal = nodes[patrolIndex]
                 local dist = (goal - stalkerRoot.Position).Magnitude
-                if dist <= 5.0 then
-                    patrolIndex = (patrolIndex % #nodes) + 1
-                    computePathTo(nodes[patrolIndex])
-                elseif (#waypoints == 0 or waypointIndex > #waypoints) and (now - lastPathCompute) >= 1.2 then
-                    computePathTo(goal)
+                if dist <= 5.5 then
+                    chooseNextPatrolNode(math.random() < 0.72)
+                elseif (#waypoints == 0 or waypointIndex > #waypoints) and (now - lastPathCompute) >= 1.0 then
+                    if not computePathTo(goal) then
+                        chooseNextPatrolNode(true)
+                    end
                 end
             end
         end
 
-        local nearbyDoor = findNearestDoor(stalkerRoot.Position, 6.5)
+        local nearbyDoor = findNearestDoor(stalkerRoot.Position, 6.8)
         if nearbyDoor and nearbyDoor:GetAttribute("DoorOpen") ~= true and ServerBus.OpenDoorByAI then
             ServerBus.OpenDoorByAI(nearbyDoor)
         end

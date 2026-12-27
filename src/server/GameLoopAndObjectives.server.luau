@@ -222,8 +222,9 @@ local function unlockExitGates()
             end
         end
     end
+    ServerBus.FirePowerRestored()
     broadcastObjectiveState(
-        "ENERGIA RESTAURADA! Corram para o Portão Blindado no fim do Corredor Principal (Térreo)!"
+        "O WALRIDER DESPERTOU E POSSUIU O GORDÃO! Use a câmera para vê-lo e corra para o Portão de Saída!"
     )
 end
 

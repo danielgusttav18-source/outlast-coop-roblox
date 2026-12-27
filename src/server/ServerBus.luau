@@ -17,12 +17,15 @@ export type HideInfo = {
 
 type NoiseListener = (event: NoiseEvent) -> ()
 type MatchStartListener = () -> ()
+type PowerRestoredListener = () -> ()
 
 local noiseListeners: { NoiseListener } = {}
 local matchStartListeners: { MatchStartListener } = {}
+local powerRestoredListeners: { PowerRestoredListener } = {}
 
 local ServerBus = {
     DamagePlayer = nil :: ((player: Player, amount: number, reason: string?) -> ())?,
+    DrainPlayerSanity = nil :: ((player: Player, amount: number) -> ())?,
     ForceExitLocker = nil :: ((player: Player, pulledByStalker: boolean) -> ())?,
     GetHideInfo = nil :: ((player: Player) -> HideInfo)?,
     MarkPlayerSpotted = nil :: ((player: Player) -> ())?,
@@ -33,6 +36,8 @@ local ServerBus = {
     UpdateVoiceIsolation = nil :: (() -> ())?,
     GetAliveAndActivePlayers = nil :: (() -> { Player })?,
     OnPlayerDied = nil :: ((player: Player) -> ())?,
+    SetStalkerPossessed = nil :: ((possessed: boolean) -> ())?,
+    GetStalkerPosition = nil :: (() -> Vector3?)?,
 }
 
 function ServerBus.OnNoise(listener: NoiseListener)
@@ -58,6 +63,16 @@ end
 
 function ServerBus.FireMatchStart()
     for _, listener in matchStartListeners do
+        task.spawn(listener)
+    end
+end
+
+function ServerBus.OnPowerRestored(listener: PowerRestoredListener)
+    table.insert(powerRestoredListeners, listener)
+end
+
+function ServerBus.FirePowerRestored()
+    for _, listener in powerRestoredListeners do
         task.spawn(listener)
     end
 end

@@ -13,6 +13,9 @@ export type RemoteMap = {
     PlayerStatusChanged: RemoteEvent,
     InteractRequest: RemoteEvent,
     StalkerEventFx: RemoteEvent,
+    SafePromptOpened: RemoteEvent,
+    SafeUnlockRequest: RemoteEvent,
+    WalriderStateChanged: RemoteEvent,
 
     -- Alta frequência / Telemetria (UnreliableRemoteEvent)
     NoiseTelemetry: UnreliableRemoteEvent,
@@ -82,6 +85,9 @@ function Remotes.Get(): RemoteMap
         PlayerStatusChanged = ensureReliable(folder, "PlayerStatusChanged"),
         InteractRequest = ensureReliable(folder, "InteractRequest"),
         StalkerEventFx = ensureReliable(folder, "StalkerEventFx"),
+        SafePromptOpened = ensureReliable(folder, "SafePromptOpened"),
+        SafeUnlockRequest = ensureReliable(folder, "SafeUnlockRequest"),
+        WalriderStateChanged = ensureReliable(folder, "WalriderStateChanged"),
         NoiseTelemetry = ensureUnreliable(folder, "NoiseTelemetry"),
         StalkerProximity = ensureUnreliable(folder, "StalkerProximity"),
     }
