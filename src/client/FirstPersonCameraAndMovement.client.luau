@@ -30,157 +30,62 @@ local lockerBaseCFrame: CFrame? = nil
 local lockerYaw = 0
 local lockerPitch = 0
 
--- === INPUT ACTION SYSTEM (Contextos separados evitam conflito da tecla E com ProximityPrompt) ===
-local function createInputContexts(): ({ [string]: InputAction }, InputContext)
-    local playerGui = localPlayer:WaitForChild("PlayerGui")
-    for _, oldName in { "HorrorInputContext", "LockerInputContext" } do
-        local old = playerGui:FindFirstChild(oldName)
-        if old then
-            old:Destroy()
-        end
+-- Apenas tronco/braços/pernas ficam visíveis em 1ª pessoa; cabeça e TODOS acessórios (cabelo/chapéu) ficam invisíveis
+local VISIBLE_BODY_PARTS: { [string]: boolean } = {
+    UpperTorso = true,
+    LowerTorso = true,
+    Torso = true,
+    LeftUpperArm = true,
+    LeftLowerArm = true,
+    LeftHand = true,
+    RightUpperArm = true,
+    RightLowerArm = true,
+    RightHand = true,
+    LeftUpperLeg = true,
+    LeftLowerLeg = true,
+    LeftFoot = true,
+    RightUpperLeg = true,
+    RightLowerLeg = true,
+    RightFoot = true,
+    ["Left Arm"] = true,
+    ["Right Arm"] = true,
+    ["Left Leg"] = true,
+    ["Right Leg"] = true,
+}
+
+local function shouldShowInFirstPerson(inst: BasePart): boolean
+    if inst:FindFirstAncestorOfClass("Accessory") ~= nil then
+        return false
     end
-
-    local playCtx = Instance.new("InputContext")
-    playCtx.Name = "HorrorInputContext"
-    playCtx.Enabled = true
-    playCtx.Priority = 100
-    playCtx.Parent = playerGui
-
-    local lockerCtx = Instance.new("InputContext")
-    lockerCtx.Name = "LockerInputContext"
-    lockerCtx.Enabled = false
-    lockerCtx.Priority = 120
-    lockerCtx.Parent = playerGui
-
-    local actions: { [string]: InputAction } = {}
-
-    local function addBoolAction(
-        parentCtx: InputContext,
-        name: string,
-        displayName: string,
-        keys: { Enum.KeyCode }
-    )
-        local action = Instance.new("InputAction")
-        action.Name = name
-        action.DisplayName = displayName
-        action.Type = Enum.InputActionType.Bool
-        action.Parent = parentCtx
-
-        for i, keyCode in keys do
-            local binding = Instance.new("InputBinding")
-            binding.Name = "Binding_" .. tostring(i)
-            binding.KeyCode = keyCode
-            binding.Parent = action
-        end
-        actions[name] = action
-    end
-
-    addBoolAction(playCtx, "Sprint", "Correr", { Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL3 })
-    addBoolAction(
-        playCtx,
-        "Crouch",
-        "Agachar",
-        { Enum.KeyCode.LeftControl, Enum.KeyCode.C, Enum.KeyCode.ButtonB }
-    )
-    addBoolAction(playCtx, "LeanLeft", "Inclinar Esquerda", { Enum.KeyCode.Z })
-    addBoolAction(playCtx, "LeanRight", "Inclinar Direita", { Enum.KeyCode.X })
-    addBoolAction(playCtx, "LookBehind", "Olhar para Trás", { Enum.KeyCode.Q, Enum.KeyCode.ButtonL1 })
-    addBoolAction(playCtx, "Distraction", "Assobio (Distração)", { Enum.KeyCode.G })
-
-    -- Só fica ativo quando isHidden == true
-    addBoolAction(lockerCtx, "ExitLocker", "Sair do Armário", { Enum.KeyCode.Space, Enum.KeyCode.E })
-
-    return actions, lockerCtx
+    return VISIBLE_BODY_PARTS[inst.Name] == true
 end
 
-local actions, lockerInputContext = createInputContexts()
-
-actions.Sprint.Pressed:Connect(function()
-    if not isExhausted and not isCrouched and not isHidden then
-        isSprinting = true
-    end
-end)
-actions.Sprint.Released:Connect(function()
-    isSprinting = false
-end)
-
-actions.Crouch.Pressed:Connect(function()
-    if isHidden then
+local function setBodyVisibility(character: Model?, visible: boolean)
+    if not character then
         return
     end
-    isCrouched = not isCrouched
-    if isCrouched then
-        isSprinting = false
-    end
-    net.InteractRequest:FireServer("SetCrouch", isCrouched)
-end)
-
-actions.LeanLeft.Pressed:Connect(function()
-    leanDir = -1
-end)
-actions.LeanLeft.Released:Connect(function()
-    if leanDir == -1 then
-        leanDir = 0
-    end
-end)
-
-actions.LeanRight.Pressed:Connect(function()
-    leanDir = 1
-end)
-actions.LeanRight.Released:Connect(function()
-    if leanDir == 1 then
-        leanDir = 0
-    end
-end)
-
-actions.LookBehind.Pressed:Connect(function()
-    if not isHidden then
-        isLookingBack = true
-    end
-end)
-actions.LookBehind.Released:Connect(function()
-    isLookingBack = false
-end)
-
-actions.ExitLocker.Pressed:Connect(function()
-    if isHidden then
-        net.InteractRequest:FireServer("ExitLocker")
-    end
-end)
-
-actions.Distraction.Pressed:Connect(function()
-    if not isHidden then
-        net.InteractRequest:FireServer("DistractionWhistle")
-    end
-end)
-
--- Mantém o corpo visível em 1ª pessoa (exceto cabeça e acessórios ligados à cabeça)
-local function isAttachedToHead(part: BasePart): boolean
-    for _, child in part:GetChildren() do
-        if child:IsA("Weld") or child:IsA("WeldConstraint") then
-            local p0 = child.Part0
-            local p1 = child.Part1
-            if (p0 and p0.Name == "Head") or (p1 and p1.Name == "Head") then
-                return true
+    for _, desc in character:GetDescendants() do
+        if desc:IsA("BasePart") then
+            if visible and shouldShowInFirstPerson(desc) then
+                desc.LocalTransparencyModifier = 0
+            else
+                desc.LocalTransparencyModifier = 1
             end
         end
     end
-    return false
 end
 
 local function applyVisibleBody(character: Model)
     local function handlePart(inst: Instance)
-        if not inst:IsA("BasePart") or inst.Name == "Head" then
+        if not inst:IsA("BasePart") then
             return
         end
-        if inst:FindFirstAncestorOfClass("Accessory") and isAttachedToHead(inst) then
-            return
-        end
-
-        inst.LocalTransparencyModifier = 0
+        local show = shouldShowInFirstPerson(inst)
+        inst.LocalTransparencyModifier = if show and not isHidden then 0 else 1
         inst:GetPropertyChangedSignal("LocalTransparencyModifier"):Connect(function()
-            if not isHidden then
-                inst.LocalTransparencyModifier = 0
+            local desired = if show and not isHidden then 0 else 1
+            if inst.LocalTransparencyModifier ~= desired then
+                inst.LocalTransparencyModifier = desired
             end
         end)
     end
@@ -191,6 +96,52 @@ local function applyVisibleBody(character: Model)
     character.DescendantAdded:Connect(handlePart)
 end
 
+-- === CONTROLES 100% CONFIÁVEIS VIA USERINPUTSERVICE (FUNCIONA EM QUALQUER STUDIO/CLIENTE) ===
+UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
+    if gameProcessed then
+        return
+    end
+    local key = input.KeyCode
+
+    if isHidden then
+        if key == Enum.KeyCode.Space or key == Enum.KeyCode.E then
+            net.InteractRequest:FireServer("ExitLocker")
+        end
+        return
+    end
+
+    if key == Enum.KeyCode.LeftShift or key == Enum.KeyCode.ButtonL3 then
+        if not isExhausted and not isCrouched then
+            isSprinting = true
+        end
+    elseif key == Enum.KeyCode.LeftControl or key == Enum.KeyCode.C or key == Enum.KeyCode.ButtonB then
+        isCrouched = not isCrouched
+        if isCrouched then
+            isSprinting = false
+        end
+        net.InteractRequest:FireServer("SetCrouch", isCrouched)
+    elseif key == Enum.KeyCode.Z then
+        leanDir = -1
+    elseif key == Enum.KeyCode.X then
+        leanDir = 1
+    elseif key == Enum.KeyCode.Q or key == Enum.KeyCode.ButtonL1 then
+        isLookingBack = true
+    elseif key == Enum.KeyCode.G then
+        net.InteractRequest:FireServer("DistractionWhistle")
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input: InputObject)
+    local key = input.KeyCode
+    if key == Enum.KeyCode.LeftShift or key == Enum.KeyCode.ButtonL3 then
+        isSprinting = false
+    elseif (key == Enum.KeyCode.Z and leanDir == -1) or (key == Enum.KeyCode.X and leanDir == 1) then
+        leanDir = 0
+    elseif key == Enum.KeyCode.Q or key == Enum.KeyCode.ButtonL1 then
+        isLookingBack = false
+    end
+end)
+
 net.ToggleDeathState.OnClientEvent:Connect(function(enabled: boolean)
     local char = localPlayer.Character
     local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
@@ -199,24 +150,8 @@ net.ToggleDeathState.OnClientEvent:Connect(function(enabled: boolean)
     end
 end)
 
-local function setBodyVisibility(character: Model?, visible: boolean)
-    if not character then
-        return
-    end
-    local targetModifier = if visible then 0 else 1
-    for _, desc in character:GetDescendants() do
-        if desc:IsA("BasePart") and desc.Name ~= "Head" then
-            if desc:FindFirstAncestorOfClass("Accessory") and isAttachedToHead(desc) then
-                continue
-            end
-            desc.LocalTransparencyModifier = targetModifier
-        end
-    end
-end
-
 net.HidingStateChanged.OnClientEvent:Connect(function(hidden: boolean, camCFrame: CFrame?)
     isHidden = hidden
-    lockerInputContext.Enabled = hidden
     lockerBaseCFrame = camCFrame
     lockerYaw = 0
     lockerPitch = 0

@@ -211,11 +211,19 @@ local function unlockExitGates()
         local prompt = gate:FindFirstChildWhichIsA("ProximityPrompt", true)
         if prompt then
             prompt.Enabled = true
-            prompt.ActionText = "Escapar da Ala B"
+            prompt.ActionText = "Escapar do Manicômio"
+        end
+        local beacon = workspace:FindFirstChild("Lamp_ExitRed", true)
+        if beacon and beacon:IsA("BasePart") then
+            beacon.Color = Color3.fromRGB(70, 245, 110)
+            local light = beacon:FindFirstChildWhichIsA("Light")
+            if light then
+                light.Color = Color3.fromRGB(70, 245, 110)
+            end
         end
     end
     broadcastObjectiveState(
-        "ENERGIA RESTAURADA! Corram para o Portão de Saída — o gerador alertou o Stalker!"
+        "ENERGIA RESTAURADA! Corram para o Portão Blindado no fim do Corredor Principal (Térreo)!"
     )
 end
 
@@ -241,13 +249,20 @@ local function bindGenerator(inst: Instance)
 
         local bag = playerCarriedFuses[player]
         if not bag or #bag <= 0 then
-            broadcastObjectiveState("Você precisa encontrar um fusível antes de religar o gerador!")
+            broadcastObjectiveState(
+                "Você precisa de um Fusível! Procure no Térreo (Celas), Andar Superior (Arquivos) e Subsolo (Caldeiras)."
+            )
             return
         end
 
         table.remove(bag)
         player:SetAttribute("CarriedFuses", #bag)
         fusesInstalled += 1
+
+        local led = inst:FindFirstChild("FuseLED_" .. tostring(fusesInstalled), true)
+        if led and led:IsA("BasePart") then
+            led.Color = Color3.fromRGB(80, 255, 120)
+        end
 
         local pos = getInstancePosition(inst)
         if pos then
@@ -260,7 +275,7 @@ local function bindGenerator(inst: Instance)
         else
             broadcastObjectiveState(
                 string.format(
-                    "Fusível instalado (%d/%d). Cuidado com o barulho!",
+                    "Fusível instalado (%d/%d)! O barulho do gerador atraiu o Gordão — saiam daí!",
                     fusesInstalled,
                     Config.FUSES_REQUIRED
                 )

@@ -6,8 +6,8 @@ local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 
 local recording = ChangeHistoryService:TryBeginRecording(
-    "BootstrapOutlastAsylum",
-    "Montar Ala Psiquiátrica completa Outlast Co-op + Stalker Brutamontes"
+    "BootstrapOutlastAsylum3Floors",
+    "Montar Manicômio Outlast 3 Andares + Portas/Itens Detalhados + Gordão Esculpido"
 )
 
 local function makePart(props: {
@@ -19,6 +19,7 @@ local function makePart(props: {
     Anchored: boolean?,
     CanCollide: boolean?,
     Transparency: number?,
+    Shape: Enum.PartType?,
     Parent: Instance,
 }): Part
     local p = Instance.new("Part")
@@ -30,424 +31,345 @@ local function makePart(props: {
     p.Anchored = if props.Anchored ~= nil then props.Anchored else true
     p.CanCollide = if props.CanCollide ~= nil then props.CanCollide else true
     p.Transparency = props.Transparency or 0
+    if props.Shape then
+        p.Shape = props.Shape
+    end
     p.TopSurface = Enum.SurfaceType.Smooth
     p.BottomSurface = Enum.SurfaceType.Smooth
     p.Parent = props.Parent
     return p
 end
 
--- 1. Iluminação cinematográfica de terror (escura e opressiva, mas legível sem breu total)
+local function addMesh(part: BasePart, meshType: Enum.MeshType, scale: Vector3?)
+    local m = Instance.new("SpecialMesh")
+    m.MeshType = meshType
+    if scale then
+        m.Scale = scale
+    end
+    m.Parent = part
+end
+
+local function addSign(parent: Instance, text: string, cf: CFrame, size: Vector3, accentColor: Color3?)
+    local board = makePart({
+        Name = "Sign_" .. text,
+        Size = size,
+        CFrame = cf,
+        Color = Color3.fromRGB(24, 28, 28),
+        Material = Enum.Material.Metal,
+        CanCollide = false,
+        Parent = parent,
+    })
+    for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+        local sg = Instance.new("SurfaceGui")
+        sg.Face = face
+        sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+        sg.PixelsPerStud = 36
+        sg.LightInfluence = 0.25
+        sg.Parent = board
+
+        local lbl = Instance.new("TextLabel")
+        lbl.Size = UDim2.fromScale(1, 1)
+        lbl.BackgroundTransparency = 1
+        lbl.Font = Enum.Font.Code
+        lbl.TextScaled = true
+        lbl.TextColor3 = accentColor or Color3.fromRGB(215, 235, 220)
+        lbl.Text = text
+        lbl.Parent = sg
+    end
+end
+
+-- 1. Iluminação cinematográfica de terror (legível com lanterna, intensa com visão noturna)
 Lighting.ClockTime = 0
-Lighting.Brightness = 0.45
-Lighting.Ambient = Color3.fromRGB(24, 28, 30)
-Lighting.OutdoorAmbient = Color3.fromRGB(16, 20, 22)
+Lighting.Brightness = 0.42
+Lighting.Ambient = Color3.fromRGB(22, 26, 28)
+Lighting.OutdoorAmbient = Color3.fromRGB(14, 18, 20)
 Lighting.GlobalShadows = true
 Lighting.ShadowSoftness = 0.25
-Lighting.EnvironmentDiffuseScale = 0.28
+Lighting.EnvironmentDiffuseScale = 0.25
 Lighting.EnvironmentSpecularScale = 0.85
-Lighting.ExposureCompensation = 0.15
+Lighting.ExposureCompensation = 0.12
 
 local oldAtm = Lighting:FindFirstChildOfClass("Atmosphere")
 if oldAtm then
     oldAtm:Destroy()
 end
 local atm = Instance.new("Atmosphere")
-atm.Density = 0.30
+atm.Density = 0.28
 atm.Offset = 0.18
-atm.Color = Color3.fromRGB(24, 32, 28)
+atm.Color = Color3.fromRGB(22, 30, 26)
 atm.Decay = Color3.fromRGB(10, 14, 14)
-atm.Haze = 1.35
+atm.Haze = 1.25
 atm.Glare = 0
 atm.Parent = Lighting
 
--- 2. Limpa versão anterior e cria a Ala Psiquiátrica completa (240 x 180 studs, pé-direito 14)
-local existingMap = workspace:FindFirstChild("OutlastGrayboxMap")
-if existingMap then
-    existingMap:Destroy()
+-- 2. Limpa mapa anterior, Baseplate e SpawnLocation padrão do Studio
+for _, oldName in { "OutlastGrayboxMap", "Baseplate", "SpawnLocation" } do
+    local old = workspace:FindFirstChild(oldName)
+    if old then
+        old:Destroy()
+    end
 end
 
 local mapFolder = Instance.new("Folder")
 mapFolder.Name = "OutlastGrayboxMap"
 mapFolder.Parent = workspace
 
-local WALL_H = 14
-local WALL_Y = WALL_H / 2
+local FLOOR_H = 14
+local Y_BASEMENT = -14
+local Y_GROUND = 0
+local Y_UPPER = 14
+
 local COLOR_WALL = Color3.fromRGB(68, 72, 70)
-local COLOR_TRIM = Color3.fromRGB(48, 56, 52)
-local COLOR_FLOOR = Color3.fromRGB(46, 48, 46)
-local COLOR_CEILING = Color3.fromRGB(36, 38, 38)
+local COLOR_TRIM = Color3.fromRGB(46, 54, 52)
+local COLOR_FLOOR_G = Color3.fromRGB(48, 50, 48)
+local COLOR_FLOOR_B = Color3.fromRGB(38, 40, 42)
+local COLOR_FLOOR_U = Color3.fromRGB(54, 52, 48)
 
--- Chão e teto da ala inteira (240 x 180 studs)
+-- Helper para lajes com recortes limpos para escadas (sem sobrepor rampas)
+local function buildFloorSlab(
+    namePrefix: string,
+    yLevel: number,
+    color: Color3,
+    cutNorthShafts: boolean,
+    cutSouthShafts: boolean
+)
+    -- Faixa central sólida (Z: -46 a +46)
+    makePart({
+        Name = namePrefix .. "_Center",
+        Size = Vector3.new(220, 1, 92),
+        CFrame = CFrame.new(0, yLevel, 0),
+        Color = color,
+        Parent = mapFolder,
+    })
+
+    -- Faixa Norte (Z: -60 a -46)
+    if cutNorthShafts then
+        makePart({
+            Name = namePrefix .. "_NW",
+            Size = Vector3.new(28, 1, 14),
+            CFrame = CFrame.new(-96, yLevel, -53),
+            Color = color,
+            Parent = mapFolder,
+        })
+        makePart({
+            Name = namePrefix .. "_NM",
+            Size = Vector3.new(96, 1, 14),
+            CFrame = CFrame.new(0, yLevel, -53),
+            Color = color,
+            Parent = mapFolder,
+        })
+        makePart({
+            Name = namePrefix .. "_NE",
+            Size = Vector3.new(28, 1, 14),
+            CFrame = CFrame.new(96, yLevel, -53),
+            Color = color,
+            Parent = mapFolder,
+        })
+    else
+        makePart({
+            Name = namePrefix .. "_NorthFull",
+            Size = Vector3.new(220, 1, 14),
+            CFrame = CFrame.new(0, yLevel, -53),
+            Color = color,
+            Parent = mapFolder,
+        })
+    end
+
+    -- Faixa Sul (Z: +46 a +60)
+    if cutSouthShafts then
+        makePart({
+            Name = namePrefix .. "_SW",
+            Size = Vector3.new(28, 1, 14),
+            CFrame = CFrame.new(-96, yLevel, 53),
+            Color = color,
+            Parent = mapFolder,
+        })
+        makePart({
+            Name = namePrefix .. "_SM",
+            Size = Vector3.new(96, 1, 14),
+            CFrame = CFrame.new(0, yLevel, 53),
+            Color = color,
+            Parent = mapFolder,
+        })
+        makePart({
+            Name = namePrefix .. "_SE",
+            Size = Vector3.new(28, 1, 14),
+            CFrame = CFrame.new(96, yLevel, 53),
+            Color = color,
+            Parent = mapFolder,
+        })
+    else
+        makePart({
+            Name = namePrefix .. "_SouthFull",
+            Size = Vector3.new(220, 1, 14),
+            CFrame = CFrame.new(0, yLevel, 53),
+            Color = color,
+            Parent = mapFolder,
+        })
+    end
+end
+
+-- 4 Lajes: Piso Subsolo (-14), Piso Térreo (0, furos norte p/ escada subsolo), Piso Superior (+14, furos sul p/ escada superior) e Teto (+28)
+buildFloorSlab("Slab_Basement", Y_BASEMENT, COLOR_FLOOR_B, false, false)
+buildFloorSlab("Slab_Ground", Y_GROUND, COLOR_FLOOR_G, true, false)
+buildFloorSlab("Slab_Upper", Y_UPPER, COLOR_FLOOR_U, false, true)
+buildFloorSlab("Slab_Roof", Y_UPPER + FLOOR_H, Color3.fromRGB(32, 34, 34), false, false)
+
+-- Paredes externas envolvendo os 3 andares (altura total 42 studs)
+local totalH = FLOOR_H * 3
+local totalMidY = Y_BASEMENT + totalH / 2
 makePart({
-    Name = "Floor",
-    Size = Vector3.new(240, 1, 180),
-    CFrame = CFrame.new(0, 0, 0),
-    Color = COLOR_FLOOR,
-    Material = Enum.Material.Concrete,
+    Name = "OuterNorth",
+    Size = Vector3.new(220, totalH, 1),
+    CFrame = CFrame.new(0, totalMidY, -60),
+    Color = COLOR_WALL,
     Parent = mapFolder,
 })
 makePart({
-    Name = "Ceiling",
-    Size = Vector3.new(240, 1, 180),
-    CFrame = CFrame.new(0, WALL_H + 0.5, 0),
-    Color = COLOR_CEILING,
-    Material = Enum.Material.Concrete,
+    Name = "OuterSouth",
+    Size = Vector3.new(220, totalH, 1),
+    CFrame = CFrame.new(0, totalMidY, 60),
+    Color = COLOR_WALL,
+    Parent = mapFolder,
+})
+makePart({
+    Name = "OuterWest",
+    Size = Vector3.new(1, totalH, 120),
+    CFrame = CFrame.new(-110, totalMidY, 0),
+    Color = COLOR_WALL,
+    Parent = mapFolder,
+})
+makePart({
+    Name = "OuterEast",
+    Size = Vector3.new(1, totalH, 120),
+    CFrame = CFrame.new(110, totalMidY, 0),
+    Color = COLOR_WALL,
     Parent = mapFolder,
 })
 
-local function wallX(name: string, x1: number, x2: number, z: number, color: Color3?)
+local function wallX(name: string, yBase: number, x1: number, x2: number, z: number, color: Color3?)
     local len = math.abs(x2 - x1)
     if len < 0.1 then
         return
     end
-    local mid = (x1 + x2) / 2
     makePart({
         Name = name,
-        Size = Vector3.new(len, WALL_H, 1),
-        CFrame = CFrame.new(mid, WALL_Y, z),
+        Size = Vector3.new(len, FLOOR_H - 1, 1),
+        CFrame = CFrame.new((x1 + x2) / 2, yBase + FLOOR_H / 2, z),
         Color = color or COLOR_WALL,
         Parent = mapFolder,
     })
 end
 
-local function wallZ(name: string, z1: number, z2: number, x: number, color: Color3?)
+local function wallZ(name: string, yBase: number, z1: number, z2: number, x: number, color: Color3?)
     local len = math.abs(z2 - z1)
     if len < 0.1 then
         return
     end
-    local mid = (z1 + z2) / 2
     makePart({
         Name = name,
-        Size = Vector3.new(1, WALL_H, len),
-        CFrame = CFrame.new(x, WALL_Y, mid),
+        Size = Vector3.new(1, FLOOR_H - 1, len),
+        CFrame = CFrame.new(x, yBase + FLOOR_H / 2, (z1 + z2) / 2),
         Color = color or COLOR_WALL,
         Parent = mapFolder,
     })
 end
 
-local function addDoorHeader(name: string, pos: Vector3, alongX: boolean, gapWidth: number)
-    local headerH = WALL_H - 9.5
-    local size = if alongX then Vector3.new(gapWidth, headerH, 1) else Vector3.new(1, headerH, gapWidth)
+local function addDoorHeader(
+    name: string,
+    yBase: number,
+    x: number,
+    z: number,
+    gap: number,
+    signText: string?
+)
+    local headerH = (FLOOR_H - 1) - 9.0
+    local topY = yBase + 9.5 + headerH / 2
     makePart({
         Name = name,
-        Size = size,
-        CFrame = CFrame.new(pos.X, 9.5 + headerH / 2, pos.Z),
+        Size = Vector3.new(gap, headerH, 1),
+        CFrame = CFrame.new(x, topY, z),
         Color = COLOR_TRIM,
         Parent = mapFolder,
     })
-end
-
--- Paredes externas do complexo
-wallX("OuterNorth", -120, 120, -90)
-wallX("OuterSouth", -120, 120, 90)
-wallZ("OuterWest", -90, 90, -120)
-wallZ("OuterEast", -90, 90, 120)
-
--- === RECEPÇÃO / ENTRADA (X: -120 a -90, Z: -30 a +30) ===
-wallX("ReceptionNorth", -120, -90, -30)
-wallX("ReceptionSouth", -120, -90, 30)
-wallZ("ReceptionDivTop", -90, -4, -90)
-wallZ("ReceptionDivBot", 4, 90, -90)
-addDoorHeader("ReceptionArch", Vector3.new(-90, 0, 0), false, 8)
-
--- Balcão da recepção e detalhe de hospital
-makePart({
-    Name = "ReceptionDesk",
-    Size = Vector3.new(3.5, 3.6, 16),
-    CFrame = CFrame.new(-100, 2.3, -14),
-    Color = Color3.fromRGB(64, 52, 44),
-    Material = Enum.Material.Wood,
-    Parent = mapFolder,
-})
-
--- === CORREDOR PRINCIPAL (Z: -10 a +10, X: -90 a +120) ===
--- Parede Norte do corredor (vãos de 6 studs em X = -58, +8, +76)
-wallX("SpineN1", -90, -61, -10)
-wallX("SpineN2", -55, 5, -10)
-wallX("SpineN3", 11, 73, -10)
-wallX("SpineN4", 79, 120, -10)
-addDoorHeader("Hdr_N1", Vector3.new(-58, 0, -10), true, 6)
-addDoorHeader("Hdr_N2", Vector3.new(8, 0, -10), true, 6)
-addDoorHeader("Hdr_N3", Vector3.new(76, 0, -10), true, 6)
-
--- Parede Sul do corredor (vãos de 6 studs em X = -52, +18, +84)
-wallX("SpineS1", -90, -55, 10)
-wallX("SpineS2", -49, 15, 10)
-wallX("SpineS3", 21, 81, 10)
-wallX("SpineS4", 87, 120, 10)
-addDoorHeader("Hdr_S1", Vector3.new(-52, 0, 10), true, 6)
-addDoorHeader("Hdr_S2", Vector3.new(18, 0, 10), true, 6)
-addDoorHeader("Hdr_S3", Vector3.new(84, 0, 10), true, 6)
-
--- Pilastras ao longo do corredor principal (atmosfera e cobertura visual)
-for _, px in { -72, -32, 2, 42, 66, 98 } do
-    for _, pz in { -9.2, 9.2 } do
-        makePart({
-            Name = "Pillar_" .. tostring(px) .. "_" .. tostring(pz),
-            Size = Vector3.new(1.4, WALL_H, 1.4),
-            CFrame = CFrame.new(px, WALL_Y, pz),
-            Color = COLOR_TRIM,
-            Parent = mapFolder,
-        })
+    if signText then
+        addSign(mapFolder, signText, CFrame.new(x, yBase + 10.6, z), Vector3.new(5.6, 1.15, 1.16))
     end
 end
 
--- === CORREDOR DE SERVIÇO NORTE (Z: -90 a -76) E DIVISÓRIAS DA ALA NORTE ===
-wallX("ServN1", -90, -61, -76)
-wallX("ServN2", -55, 5, -76)
-wallX("ServN3", 11, 73, -76)
-wallX("ServN4", 79, 120, -76)
-addDoorHeader("Hdr_SN1", Vector3.new(-58, 0, -76), true, 6)
-addDoorHeader("Hdr_SN2", Vector3.new(8, 0, -76), true, 6)
-addDoorHeader("Hdr_SN3", Vector3.new(76, 0, -76), true, 6)
-
--- Divisórias entre Celas (-25) e Enfermaria/Arquivos (+40)
-wallZ("DivNorth_1", -76, -10, -25)
-wallZ("DivNorth_2", -76, -10, 40)
-
--- === CORREDOR DE SERVIÇO SUL (Z: +76 a +90) E DIVISÓRIAS DA ALA SUL ===
-wallX("ServS1", -90, -55, 76)
-wallX("ServS2", -49, 14, 76)
-wallX("ServS3", 22, 80, 76)
-wallX("ServS4", 88, 120, 76)
-addDoorHeader("Hdr_SS1", Vector3.new(-52, 0, 76), true, 6)
-addDoorHeader("Hdr_SS2", Vector3.new(18, 0, 76), true, 8)
-addDoorHeader("Hdr_SS3", Vector3.new(84, 0, 76), true, 8)
-
--- Divisórias entre Refeitório (-15) e Casa de Máquinas/Necrotério (+50)
-wallZ("DivSouth_1", 10, 76, -15)
-wallZ("DivSouth_2", 10, 76, 50)
-
--- === PROPS AMBIENTAIS (CELAS, ENFERMARIA, ARQUIVOS, REFEITÓRIO, GERADOR, NECROTÉRIO) ===
--- Bloco de Celas (NW: X -90..-25, Z -76..-10)
-for _, cellZ in { -32, -54 } do
-    wallX("CellWall_" .. tostring(cellZ), -90, -72, cellZ, COLOR_TRIM)
-end
--- Grades nas celas (com abertura para entrar)
-for _, barZ in { -22, -42, -62 } do
-    for b = 0, 3 do
-        makePart({
-            Name = "CellBar_" .. tostring(barZ) .. "_" .. tostring(b),
-            Size = Vector3.new(0.28, WALL_H, 0.28),
-            CFrame = CFrame.new(-72, WALL_Y, barZ - 6 + b * 1.4),
-            Color = Color3.fromRGB(48, 50, 52),
-            Material = Enum.Material.Metal,
-            Parent = mapFolder,
-        })
-    end
-end
-
--- Enfermaria (North Center: X -25..+40, Z -76..-10) — camas hospitalares e mesa cirúrgica
-for _, bedX in { -14, -2, 22, 32 } do
-    makePart({
-        Name = "HospitalBed_" .. tostring(bedX),
-        Size = Vector3.new(4.2, 2.4, 8.2),
-        CFrame = CFrame.new(bedX, 1.7, -28),
-        Color = Color3.fromRGB(130, 138, 134),
-        Material = Enum.Material.Metal,
-        Parent = mapFolder,
-    })
-end
-makePart({
-    Name = "SurgeryTable",
-    Size = Vector3.new(4.5, 3.0, 9.5),
-    CFrame = CFrame.new(8, 2.0, -52),
-    Color = Color3.fromRGB(115, 128, 126),
-    Material = Enum.Material.Metal,
-    Parent = mapFolder,
-})
-
--- Arquivos / Escritório (NE: X +40..+120, Z -76..-10) — estantes de stealth
-for _, shelfX in { 56, 72, 90, 106 } do
-    makePart({
-        Name = "ArchiveShelf_" .. tostring(shelfX),
-        Size = Vector3.new(2.4, 8.5, 22),
-        CFrame = CFrame.new(shelfX, 4.75, -42),
-        Color = Color3.fromRGB(56, 62, 58),
-        Material = Enum.Material.Metal,
-        Parent = mapFolder,
-    })
-end
-
--- Refeitório (SW: X -90..-15, Z +10..+76) — mesas longas + uma mesa tombada para cobertura
-for _, tblZ in { 28, 44, 60 } do
-    makePart({
-        Name = "CafeteriaTable_" .. tostring(tblZ),
-        Size = Vector3.new(14, 2.8, 4.2),
-        CFrame = CFrame.new(-68, 1.9, tblZ),
-        Color = Color3.fromRGB(82, 72, 62),
-        Material = Enum.Material.Wood,
-        Parent = mapFolder,
-    })
-end
-makePart({
-    Name = "TippedTableCover",
-    Size = Vector3.new(12, 4.0, 0.8),
-    CFrame = CFrame.new(-34, 2.5, 42) * CFrame.Angles(0, math.rad(18), 0),
-    Color = Color3.fromRGB(78, 68, 58),
-    Material = Enum.Material.Wood,
-    Parent = mapFolder,
-})
-
--- Necrotério (SE: X +50..+120, Z +10..+76) — mesas metálicas
-for _, mX in { 68, 92 } do
-    for _, mZ in { 32, 54 } do
-        makePart({
-            Name = "MorgueTable_" .. tostring(mX) .. "_" .. tostring(mZ),
-            Size = Vector3.new(4.2, 3.0, 8.5),
-            CFrame = CFrame.new(mX, 2.0, mZ),
-            Color = Color3.fromRGB(108, 118, 118),
-            Material = Enum.Material.Metal,
-            Parent = mapFolder,
-        })
-    end
-end
-
--- === ILUMINAÇÃO CINEMATOGRÁFICA (teto seguro <= 10 luzes com sombra + fill suave nas alas) ===
-local function addCeilingLamp(
+-- === ESCADAS LARGAS E SUAVES (100% NAVEGÁVEIS POR JOGADORES E PELA IA DO GORDÃO) ===
+local function buildStairRamp(
     name: string,
-    pos: Vector3,
-    color: Color3,
-    brightness: number,
-    range: number,
-    castShadows: boolean
+    xLow: number,
+    yLow: number,
+    xHigh: number,
+    yHigh: number,
+    zCenter: number,
+    signLabel: string
 )
-    local lamp = makePart({
+    local run = math.abs(xHigh - xLow)
+    local rise = math.abs(yHigh - yLow)
+    local length = math.sqrt(run * run + rise * rise)
+    local pitch = math.atan2(rise, run)
+    local dir = if xHigh > xLow then 1 else -1
+    local midX = (xLow + xHigh) / 2
+    local midY = (yLow + yHigh) / 2 + 0.15
+
+    local ramp = makePart({
         Name = name,
-        Size = Vector3.new(3.2, 0.35, 1.0),
-        CFrame = CFrame.new(pos),
-        Color = color,
-        Material = Enum.Material.Neon,
+        Size = Vector3.new(length + 1.5, 0.8, 10.5),
+        CFrame = CFrame.new(midX, midY, zCenter) * CFrame.Angles(0, 0, dir * pitch),
+        Color = Color3.fromRGB(56, 60, 62),
+        Material = Enum.Material.DiamondPlate,
         Parent = mapFolder,
     })
-    if castShadows then
-        local spot = Instance.new("SpotLight")
-        spot.Face = Enum.NormalId.Bottom
-        spot.Brightness = brightness
-        spot.Range = range
-        spot.Angle = 115
-        spot.Color = color
-        spot.Shadows = true
-        spot.Parent = lamp
-    else
-        local pt = Instance.new("PointLight")
-        pt.Brightness = brightness
-        pt.Range = range
-        pt.Color = color
-        pt.Shadows = false
-        pt.Parent = lamp
+
+    -- Corrimãos metálicos laterais
+    for _, sideZ in { -5.3, 5.3 } do
+        makePart({
+            Name = name .. "_Rail",
+            Size = Vector3.new(length + 1.0, 0.25, 0.25),
+            CFrame = ramp.CFrame * CFrame.new(0, 3.3, sideZ),
+            Color = Color3.fromRGB(78, 68, 60),
+            Material = Enum.Material.CorrodedMetal,
+            Parent = mapFolder,
+        })
     end
+
+    -- Placa luminosa no topo da escada
+    addSign(
+        mapFolder,
+        signLabel,
+        CFrame.new(xHigh, yHigh + 9.2, zCenter),
+        Vector3.new(7.5, 1.3, 0.3),
+        Color3.fromRGB(165, 255, 185)
+    )
 end
 
--- Luzes principais com sombra no corredor + recepção + cirurgia + gerador + saída (9 no total)
-addCeilingLamp(
-    "Lamp_Reception",
-    Vector3.new(-105, WALL_H - 0.3, 0),
-    Color3.fromRGB(205, 225, 210),
-    1.8,
-    36,
-    true
+-- 4 Escadas em circuito fechado: 2 descem ao Subsolo (Norte) e 2 sobem ao Superior (Sul)
+buildStairRamp(
+    "Stairs_West_Basement",
+    -50,
+    Y_BASEMENT + 0.5,
+    -80,
+    Y_GROUND + 0.5,
+    -53,
+    "↓ SUBSOLO (GERADOR)"
 )
-addCeilingLamp("Lamp_Spine1", Vector3.new(-74, WALL_H - 0.3, 0), Color3.fromRGB(185, 215, 195), 1.6, 34, true)
-addCeilingLamp("Lamp_Spine2", Vector3.new(-24, WALL_H - 0.3, 0), Color3.fromRGB(185, 215, 195), 1.5, 34, true)
-addCeilingLamp("Lamp_Spine3", Vector3.new(26, WALL_H - 0.3, 0), Color3.fromRGB(185, 215, 195), 1.5, 34, true)
-addCeilingLamp("Lamp_Spine4", Vector3.new(76, WALL_H - 0.3, 0), Color3.fromRGB(185, 215, 195), 1.6, 34, true)
-addCeilingLamp("Lamp_ExitRed", Vector3.new(112, WALL_H - 0.3, 0), Color3.fromRGB(235, 75, 65), 1.8, 30, true)
-addCeilingLamp(
-    "Lamp_Surgery",
-    Vector3.new(8, WALL_H - 0.3, -52),
-    Color3.fromRGB(185, 235, 215),
-    1.7,
-    36,
-    true
+buildStairRamp(
+    "Stairs_East_Basement",
+    50,
+    Y_BASEMENT + 0.5,
+    80,
+    Y_GROUND + 0.5,
+    -53,
+    "↓ SUBSOLO (CALDEIRAS)"
 )
-addCeilingLamp(
-    "Lamp_GeneratorRed",
-    Vector3.new(18, WALL_H - 0.3, 46),
-    Color3.fromRGB(240, 95, 70),
-    1.7,
-    38,
-    true
-)
+buildStairRamp("Stairs_West_Upper", -80, Y_GROUND + 0.5, -50, Y_UPPER + 0.5, 53, "↑ ANDAR SUPERIOR")
+buildStairRamp("Stairs_East_Upper", 80, Y_GROUND + 0.5, 50, Y_UPPER + 0.5, 53, "↑ ARQUIVOS / DIRETORIA")
 
--- Luzes suaves de preenchimento nas salas e corredores de serviço (sem sombra = zero flicker)
-addCeilingLamp(
-    "Fill_Cells",
-    Vector3.new(-58, WALL_H - 0.3, -42),
-    Color3.fromRGB(150, 175, 165),
-    0.85,
-    44,
-    false
-)
-addCeilingLamp(
-    "Fill_Archives",
-    Vector3.new(80, WALL_H - 0.3, -42),
-    Color3.fromRGB(165, 170, 150),
-    0.75,
-    44,
-    false
-)
-addCeilingLamp(
-    "Fill_Cafeteria",
-    Vector3.new(-52, WALL_H - 0.3, 44),
-    Color3.fromRGB(175, 180, 165),
-    0.85,
-    46,
-    false
-)
-addCeilingLamp(
-    "Fill_Morgue",
-    Vector3.new(84, WALL_H - 0.3, 44),
-    Color3.fromRGB(145, 185, 185),
-    0.8,
-    44,
-    false
-)
-addCeilingLamp(
-    "Fill_ServN_W",
-    Vector3.new(-42, WALL_H - 0.3, -83),
-    Color3.fromRGB(155, 175, 165),
-    0.7,
-    38,
-    false
-)
-addCeilingLamp(
-    "Fill_ServN_E",
-    Vector3.new(54, WALL_H - 0.3, -83),
-    Color3.fromRGB(155, 175, 165),
-    0.7,
-    38,
-    false
-)
-addCeilingLamp(
-    "Fill_ServS_W",
-    Vector3.new(-42, WALL_H - 0.3, 83),
-    Color3.fromRGB(155, 175, 165),
-    0.7,
-    38,
-    false
-)
-addCeilingLamp(
-    "Fill_ServS_E",
-    Vector3.new(54, WALL_H - 0.3, 83),
-    Color3.fromRGB(155, 175, 165),
-    0.7,
-    38,
-    false
-)
-
--- Spawn dos jogadores na Recepção olhando para o corredor principal (+X)
-local spawnLoc = Instance.new("SpawnLocation")
-spawnLoc.Name = "MatchSpawn"
-spawnLoc.Size = Vector3.new(10, 1, 10)
-spawnLoc.CFrame = CFrame.new(-108, 0.6, 0) * CFrame.Angles(0, math.rad(-90), 0)
-spawnLoc.Anchored = true
-spawnLoc.Neutral = true
-spawnLoc.Color = Color3.fromRGB(45, 50, 48)
-spawnLoc.Parent = mapFolder
-
--- 3. Portas Pesadas com Pivô + PathfindingModifier (PassThrough)
-local function buildDoor(name: string, pos: Vector3)
+-- === PORTA DETALHADA MULTIPARTE (AÇO/MADEIRA + JANELA COM GRADES + MAÇANETA — ANCHORED PARA PIVOTTO) ===
+local function buildDetailedDoor(name: string, pos: Vector3, openAngle: number?)
     local model = Instance.new("Model")
     model.Name = name
     model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
@@ -461,52 +383,136 @@ local function buildDoor(name: string, pos: Vector3)
         CanCollide = false,
         Parent = model,
     })
+    hinge:SetAttribute("NoCollide", true)
     model.PrimaryPart = hinge
 
-    local panel = makePart({
+    local panelColor = Color3.fromRGB(66, 52, 42)
+    local ironColor = Color3.fromRGB(44, 48, 50)
+
+    -- Folha principal da porta (com recorte superior para janela de observação)
+    local lowerLeaf = makePart({
         Name = "Panel",
-        Size = Vector3.new(5.6, 9, 0.45),
-        CFrame = CFrame.new(pos + Vector3.new(0, 4.5, 0)),
-        Color = Color3.fromRGB(84, 62, 48),
+        Size = Vector3.new(5.6, 5.8, 0.45),
+        CFrame = CFrame.new(pos + Vector3.new(0, 2.9, 0)),
+        Color = panelColor,
         Material = Enum.Material.WoodPlanks,
-        Anchored = false,
+        Parent = model,
+    })
+    makePart({
+        Name = "UpperLeafTop",
+        Size = Vector3.new(5.6, 1.4, 0.45),
+        CFrame = CFrame.new(pos + Vector3.new(0, 8.3, 0)),
+        Color = panelColor,
+        Material = Enum.Material.WoodPlanks,
+        Parent = model,
+    })
+    makePart({
+        Name = "UpperLeafL",
+        Size = Vector3.new(1.7, 1.8, 0.45),
+        CFrame = CFrame.new(pos + Vector3.new(-1.95, 6.7, 0)),
+        Color = panelColor,
+        Material = Enum.Material.WoodPlanks,
+        Parent = model,
+    })
+    makePart({
+        Name = "UpperLeafR",
+        Size = Vector3.new(1.7, 1.8, 0.45),
+        CFrame = CFrame.new(pos + Vector3.new(1.95, 6.7, 0)),
+        Color = panelColor,
+        Material = Enum.Material.WoodPlanks,
         Parent = model,
     })
 
-    local weld = Instance.new("WeldConstraint")
-    weld.Part0 = hinge
-    weld.Part1 = panel
-    weld.Parent = panel
+    -- Moldura de ferro reforçada + chapas metálicas + grades na janelinha
+    makePart({
+        Name = "IronFrameL",
+        Size = Vector3.new(0.32, 9.0, 0.56),
+        CFrame = CFrame.new(pos + Vector3.new(-2.68, 4.5, 0)),
+        Color = ironColor,
+        Material = Enum.Material.CorrodedMetal,
+        Parent = model,
+    })
+    makePart({
+        Name = "IronFrameR",
+        Size = Vector3.new(0.32, 9.0, 0.56),
+        CFrame = CFrame.new(pos + Vector3.new(2.68, 4.5, 0)),
+        Color = ironColor,
+        Material = Enum.Material.CorrodedMetal,
+        Parent = model,
+    })
+    makePart({
+        Name = "IronKickPlate",
+        Size = Vector3.new(5.4, 1.3, 0.54),
+        CFrame = CFrame.new(pos + Vector3.new(0, 0.65, 0)),
+        Color = ironColor,
+        Material = Enum.Material.CorrodedMetal,
+        Parent = model,
+    })
+    makePart({
+        Name = "IronMidBar",
+        Size = Vector3.new(5.5, 0.35, 0.54),
+        CFrame = CFrame.new(pos + Vector3.new(0, 5.7, 0)),
+        Color = ironColor,
+        Material = Enum.Material.CorrodedMetal,
+        Parent = model,
+    })
+
+    -- Vidro sujo + 3 grades na janela de espiar
+    local glass = makePart({
+        Name = "WindowGlass",
+        Size = Vector3.new(2.2, 1.8, 0.14),
+        CFrame = CFrame.new(pos + Vector3.new(0, 6.7, 0)),
+        Color = Color3.fromRGB(110, 130, 120),
+        Material = Enum.Material.Glass,
+        Transparency = 0.65,
+        CanCollide = false,
+        Parent = model,
+    })
+    glass:SetAttribute("NoCollide", true)
+    for _, bx in { -0.6, 0, 0.6 } do
+        local bar = makePart({
+            Name = "WindowBar",
+            Size = Vector3.new(0.12, 1.8, 0.24),
+            CFrame = CFrame.new(pos + Vector3.new(bx, 6.7, 0)),
+            Color = Color3.fromRGB(36, 38, 40),
+            Material = Enum.Material.Metal,
+            CanCollide = false,
+            Parent = model,
+        })
+        bar:SetAttribute("NoCollide", true)
+    end
+
+    -- Maçaneta metálica dos dois lados
+    for _, zOff in { -0.38, 0.38 } do
+        local handle = makePart({
+            Name = "Handle",
+            Size = Vector3.new(0.85, 0.18, 0.22),
+            CFrame = CFrame.new(pos + Vector3.new(2.05, 4.1, zOff)),
+            Color = Color3.fromRGB(145, 138, 122),
+            Material = Enum.Material.Metal,
+            CanCollide = false,
+            Parent = model,
+        })
+        handle:SetAttribute("NoCollide", true)
+    end
 
     local navMod = Instance.new("PathfindingModifier")
     navMod.Label = "HorrorDoor"
     navMod.PassThrough = true
-    navMod.Parent = panel
+    navMod.Parent = lowerLeaf
 
     local prompt = Instance.new("ProximityPrompt")
-    prompt.ActionText = "Abrir / Fechar"
-    prompt.ObjectText = "Porta Pesada"
-    prompt.MaxActivationDistance = 8.5
+    prompt.ActionText = "Abrir Porta"
+    prompt.ObjectText = "Porta Reforçada"
+    prompt.MaxActivationDistance = 9.0
     prompt.RequiresLineOfSight = false
-    prompt.Parent = panel
+    prompt.Parent = lowerLeaf
 
-    model:SetAttribute("OpenAngle", 95)
+    model:SetAttribute("OpenAngle", openAngle or 95)
     CollectionService:AddTag(model, "HorrorDoor")
 end
 
--- 10 Portas conectando corredor principal, salas e corredores de serviço
-buildDoor("Door_Cells_Main", Vector3.new(-58, 0.5, -10))
-buildDoor("Door_Infirmary_Main", Vector3.new(8, 0.5, -10))
-buildDoor("Door_Archives_Main", Vector3.new(76, 0.5, -10))
-buildDoor("Door_Cells_ServN", Vector3.new(-58, 0.5, -76))
-buildDoor("Door_Infirmary_ServN", Vector3.new(8, 0.5, -76))
-buildDoor("Door_Archives_ServN", Vector3.new(76, 0.5, -76))
-buildDoor("Door_Cafeteria_Main", Vector3.new(-52, 0.5, 10))
-buildDoor("Door_Generator_Main", Vector3.new(18, 0.5, 10))
-buildDoor("Door_Morgue_Main", Vector3.new(84, 0.5, 10))
-buildDoor("Door_Cafeteria_ServS", Vector3.new(-52, 0.5, 76))
-
--- 4. Armários ocos (8 HidingSpots distribuídos pela ala)
+-- === ARMÁRIO METÁLICO DETALHADO COM FRESTAS PARA ESPIAR ===
 local function buildLocker(name: string, cf: CFrame)
     local model = Instance.new("Model")
     model.Name = name
@@ -514,6 +520,7 @@ local function buildLocker(name: string, cf: CFrame)
     model.Parent = mapFolder
 
     local metalColor = Color3.fromRGB(54, 68, 66)
+    local trimColor = Color3.fromRGB(38, 48, 46)
 
     local backWall = makePart({
         Name = "LockerBack",
@@ -543,17 +550,45 @@ local function buildLocker(name: string, cf: CFrame)
         Name = "LockerTop",
         Size = Vector3.new(3.6, 0.3, 3.2),
         CFrame = cf * CFrame.new(0, 7.85, 0),
-        Color = metalColor,
+        Color = trimColor,
         Material = Enum.Material.Metal,
         Parent = model,
     })
+    -- Porta dividida com frestas reais na altura dos olhos (Y 4.7 a 5.9)
     local frontDoor = makePart({
-        Name = "LockerDoor",
-        Size = Vector3.new(3.2, 7.6, 0.2),
-        CFrame = cf * CFrame.new(0, 3.9, -1.5),
+        Name = "LockerDoorLow",
+        Size = Vector3.new(3.2, 4.6, 0.2),
+        CFrame = cf * CFrame.new(0, 2.3, -1.5),
         Color = Color3.fromRGB(46, 58, 56),
         Material = Enum.Material.Metal,
-        Transparency = 0.2,
+        Parent = model,
+    })
+    makePart({
+        Name = "LockerDoorTop",
+        Size = Vector3.new(3.2, 1.9, 0.2),
+        CFrame = cf * CFrame.new(0, 6.95, -1.5),
+        Color = Color3.fromRGB(46, 58, 56),
+        Material = Enum.Material.Metal,
+        Parent = model,
+    })
+    for slatIdx = 0, 3 do
+        makePart({
+            Name = "VentSlat_" .. tostring(slatIdx),
+            Size = Vector3.new(3.0, 0.12, 0.22),
+            CFrame = cf * CFrame.new(0, 4.85 + slatIdx * 0.30, -1.5),
+            Color = trimColor,
+            Material = Enum.Material.Metal,
+            CanCollide = false,
+            Parent = model,
+        })
+    end
+    makePart({
+        Name = "LockerHandle",
+        Size = Vector3.new(0.22, 0.75, 0.28),
+        CFrame = cf * CFrame.new(1.25, 4.1, -1.66),
+        Color = Color3.fromRGB(140, 138, 130),
+        Material = Enum.Material.Metal,
+        CanCollide = false,
         Parent = model,
     })
     model.PrimaryPart = backWall
@@ -561,7 +596,7 @@ local function buildLocker(name: string, cf: CFrame)
     local camPart = makePart({
         Name = "LockerCam",
         Size = Vector3.new(0.5, 0.5, 0.5),
-        CFrame = cf * CFrame.new(0, 5.2, -1.05),
+        CFrame = cf * CFrame.new(0, 5.25, -1.0),
         Transparency = 1,
         CanCollide = false,
         Parent = model,
@@ -571,7 +606,7 @@ local function buildLocker(name: string, cf: CFrame)
     local exitPart = makePart({
         Name = "ExitPart",
         Size = Vector3.new(2, 0.5, 2),
-        CFrame = cf * CFrame.new(0, 1, -3.4),
+        CFrame = cf * CFrame.new(0, 1, -3.5),
         Transparency = 1,
         CanCollide = false,
         Parent = model,
@@ -579,7 +614,7 @@ local function buildLocker(name: string, cf: CFrame)
     exitPart.CanQuery = false
 
     local prompt = Instance.new("ProximityPrompt")
-    prompt.ActionText = "Esconder"
+    prompt.ActionText = "Esconder no Armário"
     prompt.ObjectText = "Armário Metálico"
     prompt.MaxActivationDistance = 7.5
     prompt.Parent = frontDoor
@@ -587,149 +622,347 @@ local function buildLocker(name: string, cf: CFrame)
     CollectionService:AddTag(model, "HidingSpot")
 end
 
-buildLocker("Locker_Cells1", CFrame.new(-30, 0.5, -24) * CFrame.Angles(0, math.rad(-90), 0))
-buildLocker("Locker_Cells2", CFrame.new(-30, 0.5, -62) * CFrame.Angles(0, math.rad(-90), 0))
-buildLocker("Locker_Infirmary1", CFrame.new(-21, 0.5, -64) * CFrame.Angles(0, math.rad(90), 0))
-buildLocker("Locker_Infirmary2", CFrame.new(36, 0.5, -64) * CFrame.Angles(0, math.rad(-90), 0))
-buildLocker("Locker_Archives", CFrame.new(116, 0.5, -24) * CFrame.Angles(0, math.rad(-90), 0))
-buildLocker("Locker_Cafeteria", CFrame.new(-86, 0.5, 68) * CFrame.Angles(0, math.rad(90), 0))
-buildLocker("Locker_Generator", CFrame.new(-11, 0.5, 62) * CFrame.Angles(0, math.rad(90), 0))
-buildLocker("Locker_Morgue", CFrame.new(116, 0.5, 62) * CFrame.Angles(0, math.rad(-90), 0))
+-- === ITENS 3D DETALHADOS (FUSÍVEL INDUSTRIAL DE VIDRO/COBRE + PILHA CILÍNDRICA + ÍCONE) ===
+local function addItemBadge(parent: BasePart, title: string, color: Color3)
+    local bb = Instance.new("BillboardGui")
+    bb.Size = UDim2.fromOffset(120, 28)
+    bb.StudsOffset = Vector3.new(0, 1.5, 0)
+    bb.MaxDistance = 26
+    bb.AlwaysOnTop = false
+    bb.Parent = parent
 
--- 5. Fusíveis (3 espalhados em alas diferentes), Pilhas (5), Gerador e Portão de Saída
-local function buildPickup(
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.fromScale(1, 1)
+    lbl.BackgroundColor3 = Color3.fromRGB(12, 16, 16)
+    lbl.BackgroundTransparency = 0.35
+    lbl.Font = Enum.Font.Code
+    lbl.TextSize = 13
+    lbl.TextColor3 = color
+    lbl.Text = title
+    lbl.Parent = bb
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 4)
+    corner.Parent = lbl
+end
+
+local function buildFuseItem(name: string, pos: Vector3)
+    local model = Instance.new("Model")
+    model.Name = name
+    model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+    model.Parent = mapFolder
+
+    local core = makePart({
+        Name = "FuseCore",
+        Size = Vector3.new(1.1, 0.38, 0.38),
+        CFrame = CFrame.new(pos),
+        Color = Color3.fromRGB(255, 185, 55),
+        Material = Enum.Material.Neon,
+        Shape = Enum.PartType.Cylinder,
+        Parent = model,
+    })
+    model.PrimaryPart = core
+
+    makePart({
+        Name = "GlassTube",
+        Size = Vector3.new(1.25, 0.62, 0.62),
+        CFrame = CFrame.new(pos),
+        Color = Color3.fromRGB(220, 235, 240),
+        Material = Enum.Material.Glass,
+        Transparency = 0.55,
+        Shape = Enum.PartType.Cylinder,
+        CanCollide = false,
+        Parent = model,
+    })
+    makePart({
+        Name = "BrassCapL",
+        Size = Vector3.new(0.32, 0.68, 0.68),
+        CFrame = CFrame.new(pos + Vector3.new(-0.72, 0, 0)),
+        Color = Color3.fromRGB(190, 145, 65),
+        Material = Enum.Material.Metal,
+        Shape = Enum.PartType.Cylinder,
+        CanCollide = false,
+        Parent = model,
+    })
+    makePart({
+        Name = "BrassCapR",
+        Size = Vector3.new(0.32, 0.68, 0.68),
+        CFrame = CFrame.new(pos + Vector3.new(0.72, 0, 0)),
+        Color = Color3.fromRGB(190, 145, 65),
+        Material = Enum.Material.Metal,
+        Shape = Enum.PartType.Cylinder,
+        CanCollide = false,
+        Parent = model,
+    })
+
+    local glow = Instance.new("PointLight")
+    glow.Color = Color3.fromRGB(255, 190, 70)
+    glow.Brightness = 0.85
+    glow.Range = 11
+    glow.Shadows = false
+    glow.Parent = core
+
+    addItemBadge(core, "⚡ FUSÍVEL", Color3.fromRGB(255, 210, 95))
+
+    local prompt = Instance.new("ProximityPrompt")
+    prompt.ActionText = "Pegar Fusível"
+    prompt.ObjectText = "Fusível Industrial"
+    prompt.HoldDuration = 1.0
+    prompt.MaxActivationDistance = 8.5
+    prompt.Parent = core
+
+    CollectionService:AddTag(model, "ObjectiveFuse")
+end
+
+local function buildBatteryItem(name: string, pos: Vector3)
+    local model = Instance.new("Model")
+    model.Name = name
+    model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+    model.Parent = mapFolder
+
+    local body = makePart({
+        Name = "BatteryBody",
+        Size = Vector3.new(0.95, 0.48, 0.48),
+        CFrame = CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90)),
+        Color = Color3.fromRGB(28, 32, 34),
+        Material = Enum.Material.Metal,
+        Shape = Enum.PartType.Cylinder,
+        Parent = model,
+    })
+    model.PrimaryPart = body
+
+    makePart({
+        Name = "ChargeBand",
+        Size = Vector3.new(0.24, 0.50, 0.50),
+        CFrame = CFrame.new(pos + Vector3.new(0, 0.16, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+        Color = Color3.fromRGB(70, 240, 120),
+        Material = Enum.Material.Neon,
+        Shape = Enum.PartType.Cylinder,
+        CanCollide = false,
+        Parent = model,
+    })
+    makePart({
+        Name = "CopperCap",
+        Size = Vector3.new(0.22, 0.46, 0.46),
+        CFrame = CFrame.new(pos + Vector3.new(0, 0.44, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+        Color = Color3.fromRGB(195, 130, 58),
+        Material = Enum.Material.Metal,
+        Shape = Enum.PartType.Cylinder,
+        CanCollide = false,
+        Parent = model,
+    })
+    makePart({
+        Name = "PositiveTip",
+        Size = Vector3.new(0.14, 0.22, 0.22),
+        CFrame = CFrame.new(pos + Vector3.new(0, 0.58, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+        Color = Color3.fromRGB(215, 215, 210),
+        Material = Enum.Material.Metal,
+        Shape = Enum.PartType.Cylinder,
+        CanCollide = false,
+        Parent = model,
+    })
+
+    local glow = Instance.new("PointLight")
+    glow.Color = Color3.fromRGB(80, 235, 130)
+    glow.Brightness = 0.6
+    glow.Range = 8
+    glow.Shadows = false
+    glow.Parent = body
+
+    addItemBadge(body, "🔋 PILHA NV", Color3.fromRGB(110, 245, 150))
+
+    local prompt = Instance.new("ProximityPrompt")
+    prompt.ActionText = "Pegar Pilha"
+    prompt.ObjectText = "Pilha da Filmadora"
+    prompt.HoldDuration = 0
+    prompt.MaxActivationDistance = 8.5
+    prompt.Parent = body
+
+    CollectionService:AddTag(model, "BatteryPickup")
+end
+
+-- === LÂMPADAS DE TETO (COM OPCIONAL DE PISCAR PARA SUSPENSE) ===
+local function addLamp(
     name: string,
     pos: Vector3,
     color: Color3,
-    tag: string,
-    actionText: string,
-    objectText: string
+    brightness: number,
+    range: number,
+    castShadows: boolean,
+    flicker: boolean?
 )
-    local p = makePart({
+    local lamp = makePart({
         Name = name,
-        Size = Vector3.new(1.2, 0.75, 0.75),
+        Size = Vector3.new(3.4, 0.35, 1.0),
         CFrame = CFrame.new(pos),
         Color = color,
         Material = Enum.Material.Neon,
         Parent = mapFolder,
     })
-    local glow = Instance.new("PointLight")
-    glow.Color = color
-    glow.Brightness = 0.65
-    glow.Range = 9
-    glow.Shadows = false
-    glow.Parent = p
-
-    local prompt = Instance.new("ProximityPrompt")
-    prompt.ActionText = actionText
-    prompt.ObjectText = objectText
-    prompt.HoldDuration = if tag == "ObjectiveFuse" then 1.0 else 0
-    prompt.MaxActivationDistance = 8.5
-    prompt.Parent = p
-    CollectionService:AddTag(p, tag)
+    if castShadows then
+        local spot = Instance.new("SpotLight")
+        spot.Face = Enum.NormalId.Bottom
+        spot.Brightness = brightness
+        spot.Range = range
+        spot.Angle = 115
+        spot.Color = color
+        spot.Shadows = true
+        spot.Parent = lamp
+    else
+        local pt = Instance.new("PointLight")
+        pt.Brightness = brightness
+        pt.Range = range
+        pt.Color = color
+        pt.Shadows = false
+        pt.Parent = lamp
+    end
+    if flicker then
+        CollectionService:AddTag(lamp, "FlickerLamp")
+    end
 end
 
--- 3 Fusíveis (Celas, Arquivos e Necrotério)
-buildPickup(
-    "Fuse_1_Cells",
-    Vector3.new(-82, 1.4, -64),
-    Color3.fromRGB(255, 195, 65),
-    "ObjectiveFuse",
-    "Pegar",
-    "Fusível Industrial"
-)
-buildPickup(
-    "Fuse_2_Archives",
-    Vector3.new(100, 1.4, -56),
-    Color3.fromRGB(255, 195, 65),
-    "ObjectiveFuse",
-    "Pegar",
-    "Fusível Industrial"
-)
-buildPickup(
-    "Fuse_3_Morgue",
-    Vector3.new(104, 1.4, 48),
-    Color3.fromRGB(255, 195, 65),
-    "ObjectiveFuse",
-    "Pegar",
-    "Fusível Industrial"
-)
+-- =========================================================================
+-- ANDAR 0 — TÉRREO (RECEPÇÃO, CORREDOR PRINCIPAL, CELAS, ENFERMARIA, REFEITÓRIO, SAÍDA)
+-- =========================================================================
+-- Corredor Principal (Z: -10 a +10) com 6 vãos de porta acessíveis (0 salas inúteis!)
+wallX("G_SpineN1", Y_GROUND, -86, -48, -10)
+wallX("G_SpineN2", Y_GROUND, -42, 16, -10)
+wallX("G_SpineN3", Y_GROUND, 22, 82, -10)
+wallX("G_SpineN4", Y_GROUND, 88, 110, -10)
+addDoorHeader("G_HdrN1", Y_GROUND, -45, -10, 6, "BLOCO DE CELAS")
+addDoorHeader("G_HdrN2", Y_GROUND, 19, -10, 6, "ENFERMARIA")
+addDoorHeader("G_HdrN3", Y_GROUND, 85, -10, 6, "ESCADA SUBSOLO")
 
--- 5 Pilhas extras distribuídas pelo complexo
-buildPickup(
-    "Battery_1_Reception",
-    Vector3.new(-100, 4.5, -14),
-    Color3.fromRGB(80, 235, 130),
-    "BatteryPickup",
-    "Pegar",
-    "Pilha de Filmadora"
-)
-buildPickup(
-    "Battery_2_Infirmary",
-    Vector3.new(8, 3.9, -52),
-    Color3.fromRGB(80, 235, 130),
-    "BatteryPickup",
-    "Pegar",
-    "Pilha de Filmadora"
-)
-buildPickup(
-    "Battery_3_Cafeteria",
-    Vector3.new(-68, 3.7, 44),
-    Color3.fromRGB(80, 235, 130),
-    "BatteryPickup",
-    "Pegar",
-    "Pilha de Filmadora"
-)
-buildPickup(
-    "Battery_4_ServN",
-    Vector3.new(26, 1.2, -83),
-    Color3.fromRGB(80, 235, 130),
-    "BatteryPickup",
-    "Pegar",
-    "Pilha de Filmadora"
-)
-buildPickup(
-    "Battery_5_Morgue",
-    Vector3.new(68, 3.9, 32),
-    Color3.fromRGB(80, 235, 130),
-    "BatteryPickup",
-    "Pegar",
-    "Pilha de Filmadora"
-)
+wallX("G_SpineS1", Y_GROUND, -86, -48, 10)
+wallX("G_SpineS2", Y_GROUND, -42, 16, 10)
+wallX("G_SpineS3", Y_GROUND, 22, 82, 10)
+wallX("G_SpineS4", Y_GROUND, 88, 110, 10)
+addDoorHeader("G_HdrS1", Y_GROUND, -45, 10, 6, "REFEITÓRIO")
+addDoorHeader("G_HdrS2", Y_GROUND, 19, 10, 6, "SALA DE TRIAGEM")
+addDoorHeader("G_HdrS3", Y_GROUND, 85, 10, 6, "ESCADA SUPERIOR")
 
--- Gerador Principal na Casa de Máquinas (Sul Central)
-local genModel = Instance.new("Model")
-genModel.Name = "MainGenerator"
-genModel.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-genModel.Parent = mapFolder
-local genBody = makePart({
-    Name = "GeneratorBody",
-    Size = Vector3.new(7, 5.2, 4.5),
-    CFrame = CFrame.new(18, 3.1, 46),
-    Color = Color3.fromRGB(115, 52, 42),
-    Material = Enum.Material.DiamondPlate,
-    Parent = genModel,
+-- Divisórias internas do Térreo (todas as salas ligam às escadas!)
+wallZ("G_DivN1", Y_GROUND, -46, -10, -12)
+wallZ("G_DivN2", Y_GROUND, -46, -10, 52)
+wallZ("G_DivS1", Y_GROUND, 10, 46, -12)
+wallZ("G_DivS2", Y_GROUND, 10, 46, 52)
+
+-- Pilastras e balcão da Recepção (X: -110 a -86)
+makePart({
+    Name = "ReceptionDesk",
+    Size = Vector3.new(3.5, 3.6, 18),
+    CFrame = CFrame.new(-94, Y_GROUND + 2.3, -18),
+    Color = Color3.fromRGB(64, 52, 44),
+    Material = Enum.Material.Wood,
+    Parent = mapFolder,
 })
-genModel.PrimaryPart = genBody
-local genPrompt = Instance.new("ProximityPrompt")
-genPrompt.ActionText = "Instalar Fusível"
-genPrompt.ObjectText = "Gerador Principal"
-genPrompt.HoldDuration = 3.5
-genPrompt.MaxActivationDistance = 9.5
-genPrompt.Parent = genBody
-CollectionService:AddTag(genModel, "Generator")
+addSign(
+    mapFolder,
+    "ALA B — ENCONTRE 3 FUSÍVEIS E LIGUE O GERADOR NO SUBSOLO",
+    CFrame.new(-86, Y_GROUND + 10.2, 0) * CFrame.Angles(0, math.rad(90), 0),
+    Vector3.new(15, 1.4, 0.35),
+    Color3.fromRGB(255, 215, 120)
+)
 
--- Portão Blindado de Saída (extremo Leste do corredor principal)
-local exitGate = makePart({
-    Name = "ExitGateDoor",
-    Size = Vector3.new(1.2, 11, 12),
-    CFrame = CFrame.new(118.5, 6.0, 0),
-    Color = Color3.fromRGB(48, 78, 58),
+for _, px in { -70, -26, 2, 38, 70 } do
+    for _, pz in { -9.2, 9.2 } do
+        makePart({
+            Name = "G_Pillar",
+            Size = Vector3.new(1.4, FLOOR_H - 1, 1.4),
+            CFrame = CFrame.new(px, Y_GROUND + FLOOR_H / 2, pz),
+            Color = COLOR_TRIM,
+            Parent = mapFolder,
+        })
+    end
+end
+
+-- Portas detalhadas do Térreo
+buildDetailedDoor("Door_G_Cells", Vector3.new(-45, Y_GROUND + 0.5, -10), 95)
+buildDetailedDoor("Door_G_Infirmary", Vector3.new(19, Y_GROUND + 0.5, -10), 95)
+buildDetailedDoor("Door_G_Cafeteria", Vector3.new(-45, Y_GROUND + 0.5, 10), -95)
+buildDetailedDoor("Door_G_Triage", Vector3.new(19, Y_GROUND + 0.5, 10), -95)
+
+-- Props do Térreo: Celas (NW), Enfermaria (NC), Refeitório (SW), Triagem (SC)
+for _, cellX in { -72, -46 } do
+    wallZ("CellWall", Y_GROUND, -44, -28, cellX, COLOR_TRIM)
+end
+for b = 0, 5 do
+    makePart({
+        Name = "CellBar",
+        Size = Vector3.new(0.24, FLOOR_H - 1, 0.24),
+        CFrame = CFrame.new(-72 + b * 1.4, Y_GROUND + FLOOR_H / 2, -28),
+        Color = Color3.fromRGB(48, 52, 54),
+        Material = Enum.Material.Metal,
+        Parent = mapFolder,
+    })
+end
+for _, bx in { 0, 14, 34 } do
+    makePart({
+        Name = "HospitalBed",
+        Size = Vector3.new(4.2, 2.4, 8.2),
+        CFrame = CFrame.new(bx, Y_GROUND + 1.7, -28),
+        Color = Color3.fromRGB(132, 140, 136),
+        Material = Enum.Material.Metal,
+        Parent = mapFolder,
+    })
+end
+for _, tz in { 22, 36 } do
+    makePart({
+        Name = "CafeteriaTable",
+        Size = Vector3.new(14, 2.8, 4.2),
+        CFrame = CFrame.new(-62, Y_GROUND + 1.9, tz),
+        Color = Color3.fromRGB(82, 72, 62),
+        Material = Enum.Material.Wood,
+        Parent = mapFolder,
+    })
+end
+makePart({
+    Name = "TriageDesk",
+    Size = Vector3.new(10, 3.0, 3.5),
+    CFrame = CFrame.new(20, Y_GROUND + 2.0, 30),
+    Color = Color3.fromRGB(98, 112, 110),
     Material = Enum.Material.Metal,
     Parent = mapFolder,
 })
+
+-- Armários no Térreo
+buildLocker("Locker_G_Cells", CFrame.new(-15, Y_GROUND + 0.5, -24) * CFrame.Angles(0, math.rad(-90), 0))
+buildLocker("Locker_G_Infirmary", CFrame.new(48, Y_GROUND + 0.5, -24) * CFrame.Angles(0, math.rad(-90), 0))
+buildLocker("Locker_G_Cafeteria", CFrame.new(-15, Y_GROUND + 0.5, 26) * CFrame.Angles(0, math.rad(-90), 0))
+
+-- Spawn invisível dos jogadores na Recepção (sem placa branca no chão)
+local spawnLoc = Instance.new("SpawnLocation")
+spawnLoc.Name = "MatchSpawn"
+spawnLoc.Size = Vector3.new(10, 0.5, 10)
+spawnLoc.CFrame = CFrame.new(-100, Y_GROUND + 0.75, 0) * CFrame.Angles(0, math.rad(-90), 0)
+spawnLoc.Anchored = true
+spawnLoc.CanCollide = false
+spawnLoc.Transparency = 1
+spawnLoc.Neutral = true
+for _, child in spawnLoc:GetChildren() do
+    if child:IsA("Decal") then
+        child:Destroy()
+    end
+end
+spawnLoc.Parent = mapFolder
+
+-- Portão Blindado de Saída (Leste do Térreo)
+local exitGate = makePart({
+    Name = "ExitGateDoor",
+    Size = Vector3.new(1.4, 11, 14),
+    CFrame = CFrame.new(108.5, Y_GROUND + 6.0, 0),
+    Color = Color3.fromRGB(48, 76, 56),
+    Material = Enum.Material.Metal,
+    Parent = mapFolder,
+})
+addSign(
+    mapFolder,
+    "PORTÃO BLINDADO DE SAÍDA",
+    CFrame.new(107.6, Y_GROUND + 11.4, 0) * CFrame.Angles(0, math.rad(90), 0),
+    Vector3.new(10, 1.3, 0.3),
+    Color3.fromRGB(255, 110, 95)
+)
 local exitPrompt = Instance.new("ProximityPrompt")
-exitPrompt.ActionText = "Sem Energia"
+exitPrompt.ActionText = "Sem Energia (Ligue o Gerador no Subsolo)"
 exitPrompt.ObjectText = "Portão Blindado de Saída"
 exitPrompt.HoldDuration = 2.0
 exitPrompt.Enabled = false
@@ -737,20 +970,335 @@ exitPrompt.MaxActivationDistance = 9.5
 exitPrompt.Parent = exitGate
 CollectionService:AddTag(exitGate, "ExitGate")
 
--- 6. 12 Nós de Patrulha cobrindo todo o manicômio
+-- =========================================================================
+-- ANDAR -1 — SUBSOLO (CALDEIRAS, GERADOR PRINCIPAL E DEPÓSITO)
+-- =========================================================================
+wallX("B_WallC1", Y_BASEMENT, -110, -28, 12, COLOR_TRIM)
+wallX("B_WallC2", Y_BASEMENT, -20, 28, 12, COLOR_TRIM)
+wallX("B_WallC3", Y_BASEMENT, 36, 110, 12, COLOR_TRIM)
+addDoorHeader("B_Hdr1", Y_BASEMENT, -24, 12, 8, "SALA DO GERADOR")
+addDoorHeader("B_Hdr2", Y_BASEMENT, 32, 12, 8, "CALDEIRAS")
+
+-- Tubulações industriais no teto do subsolo
+for _, pipeZ in { -22, 0, 26 } do
+    makePart({
+        Name = "BasementPipe",
+        Size = Vector3.new(180, 1.2, 1.2),
+        CFrame = CFrame.new(0, Y_BASEMENT + 11.8, pipeZ),
+        Color = Color3.fromRGB(74, 58, 48),
+        Material = Enum.Material.CorrodedMetal,
+        Shape = Enum.PartType.Cylinder,
+        Parent = mapFolder,
+    })
+end
+
+-- Gerador Principal detalhado com 3 LEDs que acendem verde ao instalar cada fusível!
+local genModel = Instance.new("Model")
+genModel.Name = "MainGenerator"
+genModel.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+genModel.Parent = mapFolder
+
+local genBody = makePart({
+    Name = "GeneratorBody",
+    Size = Vector3.new(8.5, 5.2, 4.8),
+    CFrame = CFrame.new(-24, Y_BASEMENT + 3.1, 36),
+    Color = Color3.fromRGB(108, 48, 38),
+    Material = Enum.Material.DiamondPlate,
+    Parent = genModel,
+})
+genModel.PrimaryPart = genBody
+makePart({
+    Name = "GenFrame",
+    Size = Vector3.new(9.0, 0.6, 5.2),
+    CFrame = CFrame.new(-24, Y_BASEMENT + 0.8, 36),
+    Color = Color3.fromRGB(36, 38, 40),
+    Material = Enum.Material.Metal,
+    Parent = genModel,
+})
+makePart({
+    Name = "GenExhaust1",
+    Size = Vector3.new(0.7, 5.5, 0.7),
+    CFrame = CFrame.new(-27.2, Y_BASEMENT + 7.2, 36),
+    Color = Color3.fromRGB(58, 52, 48),
+    Material = Enum.Material.CorrodedMetal,
+    Parent = genModel,
+})
+makePart({
+    Name = "GenExhaust2",
+    Size = Vector3.new(0.7, 5.5, 0.7),
+    CFrame = CFrame.new(-25.6, Y_BASEMENT + 7.2, 36),
+    Color = Color3.fromRGB(58, 52, 48),
+    Material = Enum.Material.CorrodedMetal,
+    Parent = genModel,
+})
+-- Console de fusíveis com 3 LEDs vermelhos (viram verdes ao instalar cada fusível!)
+makePart({
+    Name = "FuseConsole",
+    Size = Vector3.new(3.4, 1.8, 0.6),
+    CFrame = CFrame.new(-24, Y_BASEMENT + 4.2, 33.4),
+    Color = Color3.fromRGB(28, 32, 34),
+    Material = Enum.Material.Metal,
+    Parent = genModel,
+})
+for ledIdx = 1, 3 do
+    makePart({
+        Name = "FuseLED_" .. tostring(ledIdx),
+        Size = Vector3.new(0.55, 0.55, 0.25),
+        CFrame = CFrame.new(-25.1 + (ledIdx - 1) * 1.1, Y_BASEMENT + 4.3, 33.05),
+        Color = Color3.fromRGB(235, 55, 45),
+        Material = Enum.Material.Neon,
+        Parent = genModel,
+    })
+end
+addItemBadge(genBody, "⚙ GERADOR PRINCIPAL (0/3)", Color3.fromRGB(255, 130, 95))
+
+local genPrompt = Instance.new("ProximityPrompt")
+genPrompt.ActionText = "Instalar Fusível no Gerador"
+genPrompt.ObjectText = "Gerador Principal"
+genPrompt.HoldDuration = 3.5
+genPrompt.MaxActivationDistance = 10.0
+genPrompt.Parent = genBody
+CollectionService:AddTag(genModel, "Generator")
+
+buildLocker("Locker_B_Gen", CFrame.new(-58, Y_BASEMENT + 0.5, 54))
+buildLocker("Locker_B_Boiler", CFrame.new(72, Y_BASEMENT + 0.5, 54))
+
+-- =========================================================================
+-- ANDAR +1 — ANDAR SUPERIOR (ARQUIVOS, DIRETORIA E OBSERVAÇÃO)
+-- =========================================================================
+wallX("U_HallN1", Y_UPPER, -110, -44, -10)
+wallX("U_HallN2", Y_UPPER, -38, 32, -10)
+wallX("U_HallN3", Y_UPPER, 38, 110, -10)
+addDoorHeader("U_HdrN1", Y_UPPER, -41, -10, 6, "SALA DO DIRETOR")
+addDoorHeader("U_HdrN2", Y_UPPER, 35, -10, 6, "ARQUIVOS PSIQUIÁTRICOS")
+wallZ("U_DivN", Y_UPPER, -60, -10, 0)
+
+buildDetailedDoor("Door_U_Director", Vector3.new(-41, Y_UPPER + 0.5, -10), 95)
+buildDetailedDoor("Door_U_Archives", Vector3.new(35, Y_UPPER + 0.5, -10), 95)
+
+-- Estantes nos Arquivos (Andar Superior NE) e mesa na Diretoria (NW)
+for _, sx in { 22, 42, 62, 82 } do
+    makePart({
+        Name = "ArchiveShelf",
+        Size = Vector3.new(2.4, 8.8, 24),
+        CFrame = CFrame.new(sx, Y_UPPER + 4.9, -34),
+        Color = Color3.fromRGB(58, 62, 58),
+        Material = Enum.Material.Metal,
+        Parent = mapFolder,
+    })
+end
+makePart({
+    Name = "DirectorDesk",
+    Size = Vector3.new(12, 3.2, 5.0),
+    CFrame = CFrame.new(-56, Y_UPPER + 2.1, -38),
+    Color = Color3.fromRGB(78, 54, 40),
+    Material = Enum.Material.Wood,
+    Parent = mapFolder,
+})
+
+buildLocker("Locker_U_Director", CFrame.new(-104, Y_UPPER + 0.5, -36) * CFrame.Angles(0, math.rad(90), 0))
+buildLocker("Locker_U_Archives", CFrame.new(104, Y_UPPER + 0.5, -36) * CFrame.Angles(0, math.rad(-90), 0))
+
+-- === 3 FUSÍVEIS (1 EM CADA ANDAR!) + 6 PILHAS EXTRAS ===
+buildFuseItem("Fuse_1_Ground_Cells", Vector3.new(-62, Y_GROUND + 1.4, -38))
+buildFuseItem("Fuse_2_Upper_Archives", Vector3.new(72, Y_UPPER + 1.4, -36))
+buildFuseItem("Fuse_3_Basement_Boilers", Vector3.new(68, Y_BASEMENT + 1.4, 34))
+
+buildBatteryItem("Battery_1_Reception", Vector3.new(-94, Y_GROUND + 4.6, -16))
+buildBatteryItem("Battery_2_Infirmary", Vector3.new(14, Y_GROUND + 3.4, -28))
+buildBatteryItem("Battery_3_Cafeteria", Vector3.new(-62, Y_GROUND + 3.8, 22))
+buildBatteryItem("Battery_4_UpperHall", Vector3.new(-56, Y_UPPER + 4.2, -38))
+buildBatteryItem("Battery_5_BasementW", Vector3.new(-64, Y_BASEMENT + 1.2, -16))
+buildBatteryItem("Battery_6_BasementE", Vector3.new(18, Y_BASEMENT + 1.2, 34))
+
+-- === ILUMINAÇÃO DOS 3 ANDARES (COM LÂMPADAS PISCANDO + ORÇAMENTO SEGURO DE SOMBRAS) ===
+-- Térreo
+addLamp(
+    "Lamp_Reception",
+    Vector3.new(-96, Y_GROUND + FLOOR_H - 0.8, 0),
+    Color3.fromRGB(205, 225, 210),
+    1.8,
+    36,
+    true,
+    false
+)
+addLamp(
+    "Lamp_Spine1",
+    Vector3.new(-46, Y_GROUND + FLOOR_H - 0.8, 0),
+    Color3.fromRGB(185, 215, 195),
+    1.6,
+    36,
+    true,
+    true
+)
+addLamp(
+    "Lamp_Spine2",
+    Vector3.new(18, Y_GROUND + FLOOR_H - 0.8, 0),
+    Color3.fromRGB(185, 215, 195),
+    1.5,
+    36,
+    true,
+    false
+)
+addLamp(
+    "Lamp_Spine3",
+    Vector3.new(72, Y_GROUND + FLOOR_H - 0.8, 0),
+    Color3.fromRGB(185, 215, 195),
+    1.6,
+    36,
+    true,
+    true
+)
+addLamp(
+    "Lamp_ExitRed",
+    Vector3.new(102, Y_GROUND + FLOOR_H - 0.8, 0),
+    Color3.fromRGB(235, 70, 60),
+    1.9,
+    32,
+    true,
+    false
+)
+addLamp(
+    "Fill_G_Cells",
+    Vector3.new(-48, Y_GROUND + FLOOR_H - 0.8, -30),
+    Color3.fromRGB(150, 175, 165),
+    0.9,
+    44,
+    false,
+    false
+)
+addLamp(
+    "Fill_G_Infirmary",
+    Vector3.new(20, Y_GROUND + FLOOR_H - 0.8, -30),
+    Color3.fromRGB(175, 225, 205),
+    1.0,
+    44,
+    false,
+    true
+)
+addLamp(
+    "Fill_G_Cafeteria",
+    Vector3.new(-52, Y_GROUND + FLOOR_H - 0.8, 30),
+    Color3.fromRGB(175, 180, 165),
+    0.9,
+    44,
+    false,
+    false
+)
+addLamp(
+    "Fill_G_Triage",
+    Vector3.new(22, Y_GROUND + FLOOR_H - 0.8, 30),
+    Color3.fromRGB(165, 185, 185),
+    0.9,
+    44,
+    false,
+    false
+)
+
+-- Subsolo (vermelho industrial opressivo)
+addLamp(
+    "Lamp_B_Generator",
+    Vector3.new(-24, Y_BASEMENT + FLOOR_H - 0.8, 34),
+    Color3.fromRGB(245, 95, 70),
+    1.8,
+    42,
+    true,
+    true
+)
+addLamp(
+    "Fill_B_HallW",
+    Vector3.new(-52, Y_BASEMENT + FLOOR_H - 0.8, -14),
+    Color3.fromRGB(185, 115, 95),
+    0.9,
+    46,
+    false,
+    false
+)
+addLamp(
+    "Fill_B_HallE",
+    Vector3.new(48, Y_BASEMENT + FLOOR_H - 0.8, -14),
+    Color3.fromRGB(185, 115, 95),
+    0.9,
+    46,
+    false,
+    true
+)
+addLamp(
+    "Fill_B_Boilers",
+    Vector3.new(58, Y_BASEMENT + FLOOR_H - 0.8, 34),
+    Color3.fromRGB(215, 125, 85),
+    0.95,
+    46,
+    false,
+    false
+)
+
+-- Andar Superior (frio / hospitalar)
+addLamp(
+    "Lamp_U_HallC",
+    Vector3.new(0, Y_UPPER + FLOOR_H - 0.8, 12),
+    Color3.fromRGB(185, 210, 225),
+    1.6,
+    42,
+    true,
+    true
+)
+addLamp(
+    "Fill_U_Director",
+    Vector3.new(-52, Y_UPPER + FLOOR_H - 0.8, -34),
+    Color3.fromRGB(195, 185, 155),
+    0.95,
+    46,
+    false,
+    false
+)
+addLamp(
+    "Fill_U_Archives",
+    Vector3.new(56, Y_UPPER + FLOOR_H - 0.8, -34),
+    Color3.fromRGB(160, 185, 180),
+    0.9,
+    46,
+    false,
+    true
+)
+addLamp(
+    "Fill_U_SouthW",
+    Vector3.new(-54, Y_UPPER + FLOOR_H - 0.8, 34),
+    Color3.fromRGB(160, 175, 185),
+    0.85,
+    44,
+    false,
+    false
+)
+addLamp(
+    "Fill_U_SouthE",
+    Vector3.new(54, Y_UPPER + FLOOR_H - 0.8, 34),
+    Color3.fromRGB(160, 175, 185),
+    0.85,
+    44,
+    false,
+    false
+)
+
+-- === 14 NÓS DE PATRULHA NOS 3 ANDARES (O GORDÃO CAÇA SUBINDO E DESCENDO ESCADAS!) ===
 local patrolPositions = {
-    Vector3.new(62, 1.5, 0),
-    Vector3.new(8, 1.5, 0),
-    Vector3.new(-54, 1.5, 0),
-    Vector3.new(-58, 1.5, -42),
-    Vector3.new(-58, 1.5, -83),
-    Vector3.new(8, 1.5, -83),
-    Vector3.new(8, 1.5, -36),
-    Vector3.new(76, 1.5, -36),
-    Vector3.new(84, 1.5, 36),
-    Vector3.new(84, 1.5, 83),
-    Vector3.new(18, 1.5, 32),
-    Vector3.new(-52, 1.5, 38),
+    -- Térreo
+    Vector3.new(56, Y_GROUND + 1.5, 0),
+    Vector3.new(18, Y_GROUND + 1.5, 0),
+    Vector3.new(-44, Y_GROUND + 1.5, 0),
+    Vector3.new(-45, Y_GROUND + 1.5, -24),
+    Vector3.new(19, Y_GROUND + 1.5, -26),
+    Vector3.new(-45, Y_GROUND + 1.5, 26),
+    -- Subsolo
+    Vector3.new(-30, Y_BASEMENT + 1.5, -18),
+    Vector3.new(-24, Y_BASEMENT + 1.5, 24),
+    Vector3.new(44, Y_BASEMENT + 1.5, 24),
+    Vector3.new(34, Y_BASEMENT + 1.5, -18),
+    -- Andar Superior
+    Vector3.new(-38, Y_UPPER + 1.5, 16),
+    Vector3.new(-42, Y_UPPER + 1.5, -28),
+    Vector3.new(35, Y_UPPER + 1.5, -26),
+    Vector3.new(38, Y_UPPER + 1.5, 16),
 }
 for i, pos in patrolPositions do
     local node = makePart({
@@ -765,7 +1313,9 @@ for i, pos in patrolPositions do
     CollectionService:AddTag(node, "PatrolNode")
 end
 
--- 7. Rig Brutamontes do Stalker ("Gordão" estilo Chris Walker — articulado via Motor6D)
+-- =========================================================================
+-- 7. RIG ESCULPIDO ORGÂNICO DO GORDÃO ("BruteV3" — SEM APARÊNCIA QUADRADONA!)
+-- =========================================================================
 local oldStalker = workspace:FindFirstChild("Stalker")
 if oldStalker then
     oldStalker:Destroy()
@@ -774,13 +1324,13 @@ end
 local stalker = Instance.new("Model")
 stalker.Name = "Stalker"
 stalker.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-stalker:SetAttribute("StalkerRigVersion", "BruteV2")
+stalker:SetAttribute("StalkerRigVersion", "BruteV3")
 stalker.Parent = workspace
 
 local hrp = makePart({
     Name = "HumanoidRootPart",
     Size = Vector3.new(2.8, 3.0, 2.0),
-    CFrame = CFrame.new(62, 5.4, 0) * CFrame.Angles(0, math.rad(90), 0),
+    CFrame = CFrame.new(54, Y_GROUND + 5.4, 0) * CFrame.Angles(0, math.rad(90), 0),
     Transparency = 1,
     Anchored = false,
     CanCollide = true,
@@ -788,21 +1338,21 @@ local hrp = makePart({
 })
 stalker.PrimaryPart = hrp
 
-local skinPale = Color3.fromRGB(178, 166, 152)
-local skinShadow = Color3.fromRGB(146, 134, 122)
-local scarDark = Color3.fromRGB(102, 38, 34)
+local skinPale = Color3.fromRGB(178, 164, 150)
+local skinBruise = Color3.fromRGB(142, 128, 118)
+local scarBlood = Color3.fromRGB(108, 32, 30)
 local pantsDark = Color3.fromRGB(36, 40, 42)
-local pantsTrim = Color3.fromRGB(48, 52, 54)
-local ironRust = Color3.fromRGB(64, 52, 44)
-local ironDark = Color3.fromRGB(44, 38, 34)
+local pantsTorn = Color3.fromRGB(48, 52, 54)
+local ironRust = Color3.fromRGB(68, 54, 46)
+local ironDark = Color3.fromRGB(42, 36, 34)
 
-local function makeRigPart(
+local function makeSculptPart(
     name: string,
     size: Vector3,
     cf: CFrame,
     color: Color3,
     material: Enum.Material?,
-    shape: Enum.PartType?
+    meshType: Enum.MeshType?
 ): Part
     local p = makePart({
         Name = name,
@@ -814,23 +1364,23 @@ local function makeRigPart(
         CanCollide = false,
         Parent = stalker,
     })
-    if shape then
-        p.Shape = shape
-    end
     p.Massless = true
+    if meshType then
+        addMesh(p, meshType)
+    end
     return p
 end
 
-local function weldDetail(
+local function weldSculpt(
     parentPart: BasePart,
     name: string,
     size: Vector3,
     offset: CFrame,
     color: Color3,
     material: Enum.Material?,
-    shape: Enum.PartType?
+    meshType: Enum.MeshType?
 ): Part
-    local p = makeRigPart(name, size, parentPart.CFrame * offset, color, material, shape)
+    local p = makeSculptPart(name, size, parentPart.CFrame * offset, color, material, meshType)
     local w = Instance.new("WeldConstraint")
     w.Part0 = parentPart
     w.Part1 = p
@@ -850,248 +1400,291 @@ local function createMotor(name: string, part0: BasePart, part1: BasePart, c0: C
     return m
 end
 
--- === QUADRIL / PELVE (calça rasgada + cinto) ===
-local lowerTorso = makeRigPart(
+-- Pelve / Quadril arredondado (calça de manicômio + cinto)
+local lowerTorso = makeSculptPart(
     "LowerTorso",
-    Vector3.new(3.1, 1.3, 2.05),
+    Vector3.new(3.3, 1.55, 2.35),
     hrp.CFrame * CFrame.new(0, -1.0, 0),
     pantsDark,
-    Enum.Material.Fabric
+    Enum.Material.Fabric,
+    Enum.MeshType.Head
 )
 createMotor("RootJoint", hrp, lowerTorso, CFrame.new(0, -1.0, 0), CFrame.new(0, 0, 0))
-weldDetail(
+weldSculpt(
     lowerTorso,
     "Belt",
-    Vector3.new(3.22, 0.28, 2.16),
-    CFrame.new(0, 0.50, 0),
+    Vector3.new(3.38, 0.34, 2.42),
+    CFrame.new(0, 0.56, 0),
     ironDark,
-    Enum.Material.Leather
+    Enum.Material.Leather,
+    Enum.MeshType.Cylinder
 )
-weldDetail(
+weldSculpt(
     lowerTorso,
     "BeltBuckle",
-    Vector3.new(0.55, 0.34, 0.14),
-    CFrame.new(0, 0.50, -1.08),
+    Vector3.new(0.56, 0.38, 0.22),
+    CFrame.new(0, 0.56, -1.16),
     ironRust,
-    Enum.Material.CorrodedMetal
+    Enum.Material.CorrodedMetal,
+    nil
 )
 
--- === TRONCO LARGO, BARRIGA FORTE, PEITORAL E CORCUNDA ===
-local upperTorso = makeRigPart(
+-- Tronco musculoso e barriga pesada ("Gordão" arredondado, nada quadradão!)
+local upperTorso = makeSculptPart(
     "UpperTorso",
-    Vector3.new(3.7, 2.4, 2.25),
+    Vector3.new(3.85, 2.65, 2.65),
     lowerTorso.CFrame * CFrame.new(0, 1.7, -0.08),
     skinPale,
-    Enum.Material.Concrete
+    Enum.Material.Concrete,
+    Enum.MeshType.Sphere
 )
 createMotor("Waist", lowerTorso, upperTorso, CFrame.new(0, 0.6, 0), CFrame.new(0, -1.1, 0.08))
 
-weldDetail(upperTorso, "PecLeft", Vector3.new(1.55, 1.05, 0.45), CFrame.new(-0.88, 0.48, -1.05), skinPale)
-weldDetail(upperTorso, "PecRight", Vector3.new(1.55, 1.05, 0.45), CFrame.new(0.88, 0.48, -1.05), skinPale)
-weldDetail(upperTorso, "BellyUpper", Vector3.new(2.75, 0.72, 0.48), CFrame.new(0, -0.35, -1.02), skinPale)
-weldDetail(upperTorso, "BellyLower", Vector3.new(2.85, 0.68, 0.52), CFrame.new(0, -0.95, -0.98), skinShadow)
-weldDetail(
+-- Peitorais arredondados + barrigão + trapézio/corcunda enorme + ombros largos
+weldSculpt(
+    upperTorso,
+    "PecLeft",
+    Vector3.new(1.85, 1.35, 1.25),
+    CFrame.new(-0.92, 0.52, -0.82),
+    skinPale,
+    Enum.Material.Concrete,
+    Enum.MeshType.Sphere
+)
+weldSculpt(
+    upperTorso,
+    "PecRight",
+    Vector3.new(1.85, 1.35, 1.25),
+    CFrame.new(0.92, 0.52, -0.82),
+    skinPale,
+    Enum.Material.Concrete,
+    Enum.MeshType.Sphere
+)
+weldSculpt(
+    upperTorso,
+    "HeavyBelly",
+    Vector3.new(3.35, 1.75, 2.25),
+    CFrame.new(0, -0.58, -0.52),
+    skinPale,
+    Enum.Material.Concrete,
+    Enum.MeshType.Sphere
+)
+weldSculpt(
     upperTorso,
     "TrapsHunch",
-    Vector3.new(3.25, 1.12, 2.05),
-    CFrame.new(0, 1.38, 0.22) * CFrame.Angles(math.rad(16), 0, 0),
-    skinPale
+    Vector3.new(3.45, 1.65, 2.45),
+    CFrame.new(0, 1.18, 0.26),
+    skinPale,
+    Enum.Material.Concrete,
+    Enum.MeshType.Sphere
 )
-weldDetail(upperTorso, "SpineRidge", Vector3.new(0.6, 1.9, 0.38), CFrame.new(0, 0.2, 1.12), skinShadow)
-
-weldDetail(
+weldSculpt(
+    upperTorso,
+    "BackMuscle",
+    Vector3.new(3.1, 2.1, 1.5),
+    CFrame.new(0, 0.35, 0.78),
+    skinBruise,
+    Enum.Material.Concrete,
+    Enum.MeshType.Sphere
+)
+-- Cicatrizes finas e sutis seguindo a curvatura do peito
+weldSculpt(
     upperTorso,
     "ScarChest1",
-    Vector3.new(1.65, 0.11, 0.09),
-    CFrame.new(-0.72, 0.65, -1.28) * CFrame.Angles(0, 0, math.rad(-28)),
-    scarDark,
-    Enum.Material.SmoothPlastic
+    Vector3.new(1.15, 0.07, 0.14),
+    CFrame.new(-0.78, 0.58, -1.36) * CFrame.Angles(0, 0, math.rad(-26)),
+    scarBlood,
+    Enum.Material.SmoothPlastic,
+    Enum.MeshType.Sphere
 )
-weldDetail(
+weldSculpt(
     upperTorso,
     "ScarChest2",
-    Vector3.new(1.35, 0.10, 0.09),
-    CFrame.new(0.85, 0.35, -1.28) * CFrame.Angles(0, 0, math.rad(34)),
-    scarDark,
-    Enum.Material.SmoothPlastic
-)
-weldDetail(
-    upperTorso,
-    "ScarChest3",
-    Vector3.new(0.95, 0.09, 0.09),
-    CFrame.new(-0.25, -0.35, -1.27) * CFrame.Angles(0, 0, math.rad(18)),
-    scarDark,
-    Enum.Material.SmoothPlastic
-)
-weldDetail(
-    upperTorso,
-    "ScarTrap",
-    Vector3.new(1.1, 0.09, 0.09),
-    CFrame.new(0.9, 1.4, -0.82) * CFrame.Angles(0, 0, math.rad(-40)),
-    scarDark,
-    Enum.Material.SmoothPlastic
+    Vector3.new(1.05, 0.07, 0.14),
+    CFrame.new(0.84, 0.38, -1.36) * CFrame.Angles(0, 0, math.rad(32)),
+    scarBlood,
+    Enum.Material.SmoothPlastic,
+    Enum.MeshType.Sphere
 )
 
--- === CABEÇA ESCULPIDA (SOBRANCELHA CARREGADA, OLHOS BRILHANTES E BOCA COM DENTES) ===
-local head = makeRigPart(
+-- Cabeça orgânica arredondada (Head mesh) + crânio + maxilar + olhos brilhantes + dentes
+local head = makeSculptPart(
     "Head",
-    Vector3.new(1.68, 1.74, 1.68),
+    Vector3.new(1.75, 1.85, 1.78),
     upperTorso.CFrame * CFrame.new(0, 2.1, -0.32),
     skinPale,
-    Enum.Material.Concrete
+    Enum.Material.Concrete,
+    Enum.MeshType.Head
 )
 createMotor("Neck", upperTorso, head, CFrame.new(0, 1.32, -0.22), CFrame.new(0, -0.78, 0.1))
 
-weldDetail(
+weldSculpt(
     head,
-    "BrowRidge",
-    Vector3.new(1.62, 0.32, 0.42),
-    CFrame.new(0, 0.34, -0.78) * CFrame.Angles(math.rad(10), 0, 0),
-    skinShadow
+    "CraniumTop",
+    Vector3.new(1.64, 1.1, 1.68),
+    CFrame.new(0, 0.44, 0.02),
+    skinPale,
+    Enum.Material.Concrete,
+    Enum.MeshType.Sphere
 )
-weldDetail(head, "JawHeavy", Vector3.new(1.48, 0.56, 1.42), CFrame.new(0, -0.56, -0.14), skinPale)
-weldDetail(head, "CheekLeft", Vector3.new(0.45, 0.42, 0.36), CFrame.new(-0.56, -0.05, -0.74), skinPale)
-weldDetail(head, "CheekRight", Vector3.new(0.45, 0.42, 0.36), CFrame.new(0.56, -0.05, -0.74), skinPale)
-weldDetail(head, "NoseBridge", Vector3.new(0.28, 0.38, 0.34), CFrame.new(0, 0.06, -0.84), skinShadow)
+weldSculpt(
+    head,
+    "ThickNeck",
+    Vector3.new(1.38, 0.9, 1.32),
+    CFrame.new(0, -0.78, 0.15),
+    skinBruise,
+    Enum.Material.Concrete,
+    Enum.MeshType.Sphere
+)
+weldSculpt(
+    head,
+    "BrowL",
+    Vector3.new(0.75, 0.28, 0.45),
+    CFrame.new(-0.34, 0.32, -0.74) * CFrame.Angles(0, 0, math.rad(-14)),
+    skinBruise,
+    Enum.Material.Concrete,
+    Enum.MeshType.Sphere
+)
+weldSculpt(
+    head,
+    "BrowR",
+    Vector3.new(0.75, 0.28, 0.45),
+    CFrame.new(0.34, 0.32, -0.74) * CFrame.Angles(0, 0, math.rad(14)),
+    skinBruise,
+    Enum.Material.Concrete,
+    Enum.MeshType.Sphere
+)
+weldSculpt(
+    head,
+    "JawBulge",
+    Vector3.new(1.52, 0.68, 1.38),
+    CFrame.new(0, -0.48, -0.18),
+    skinPale,
+    Enum.Material.Concrete,
+    Enum.MeshType.Sphere
+)
+weldSculpt(
+    head,
+    "Nose",
+    Vector3.new(0.28, 0.34, 0.34),
+    CFrame.new(0, 0.04, -0.82),
+    skinBruise,
+    Enum.Material.Concrete,
+    Enum.MeshType.Sphere
+)
 
-weldDetail(
+-- Olhos fundos e brilhantes no escuro
+weldSculpt(
     head,
-    "EyeSocketL",
-    Vector3.new(0.42, 0.26, 0.18),
-    CFrame.new(-0.36, 0.16, -0.80),
-    Color3.fromRGB(22, 18, 18),
-    Enum.Material.SmoothPlastic
+    "SocketL",
+    Vector3.new(0.42, 0.28, 0.24),
+    CFrame.new(-0.36, 0.14, -0.76),
+    Color3.fromRGB(22, 16, 16),
+    Enum.Material.SmoothPlastic,
+    Enum.MeshType.Sphere
 )
-weldDetail(
+weldSculpt(
     head,
-    "EyeSocketR",
-    Vector3.new(0.42, 0.26, 0.18),
-    CFrame.new(0.36, 0.16, -0.80),
-    Color3.fromRGB(22, 18, 18),
-    Enum.Material.SmoothPlastic
+    "SocketR",
+    Vector3.new(0.42, 0.28, 0.24),
+    CFrame.new(0.36, 0.14, -0.76),
+    Color3.fromRGB(22, 16, 16),
+    Enum.Material.SmoothPlastic,
+    Enum.MeshType.Sphere
 )
-local eyeL = weldDetail(
+local eyeL = weldSculpt(
     head,
-    "EyeLeft",
-    Vector3.new(0.20, 0.13, 0.10),
-    CFrame.new(-0.36, 0.16, -0.88),
+    "EyeL",
+    Vector3.new(0.18, 0.12, 0.12),
+    CFrame.new(-0.36, 0.14, -0.85),
     Color3.fromRGB(235, 248, 240),
-    Enum.Material.Neon
+    Enum.Material.Neon,
+    Enum.MeshType.Sphere
 )
-weldDetail(
+weldSculpt(
     head,
-    "EyeRight",
-    Vector3.new(0.20, 0.13, 0.10),
-    CFrame.new(0.36, 0.16, -0.88),
+    "EyeR",
+    Vector3.new(0.18, 0.12, 0.12),
+    CFrame.new(0.36, 0.14, -0.85),
     Color3.fromRGB(235, 248, 240),
-    Enum.Material.Neon
+    Enum.Material.Neon,
+    Enum.MeshType.Sphere
 )
 
 local eyeGlow = Instance.new("PointLight")
 eyeGlow.Name = "EyeEerieGlow"
-eyeGlow.Color = Color3.fromRGB(200, 230, 210)
+eyeGlow.Color = Color3.fromRGB(205, 235, 215)
 eyeGlow.Brightness = 0.55
 eyeGlow.Range = 6.5
 eyeGlow.Shadows = false
 eyeGlow.Parent = eyeL
 
-weldDetail(
+-- Boca aberta rosnando + dentes
+weldSculpt(
     head,
-    "MouthCavity",
-    Vector3.new(0.84, 0.38, 0.22),
-    CFrame.new(0, -0.38, -0.80),
+    "Mouth",
+    Vector3.new(0.82, 0.38, 0.32),
+    CFrame.new(0, -0.34, -0.74),
     Color3.fromRGB(32, 10, 10),
-    Enum.Material.SmoothPlastic
+    Enum.Material.SmoothPlastic,
+    Enum.MeshType.Sphere
 )
-weldDetail(
-    head,
-    "TeethUpper",
-    Vector3.new(0.70, 0.12, 0.16),
-    CFrame.new(0, -0.26, -0.84),
-    Color3.fromRGB(215, 206, 184),
-    Enum.Material.SmoothPlastic
-)
-weldDetail(
-    head,
-    "TeethLower",
-    Vector3.new(0.66, 0.10, 0.16),
-    CFrame.new(0, -0.49, -0.84),
-    Color3.fromRGB(205, 195, 172),
-    Enum.Material.SmoothPlastic
-)
-weldDetail(
-    head,
-    "ScarForeheadL",
-    Vector3.new(0.08, 0.52, 0.08),
-    CFrame.new(-0.34, 0.56, -0.83) * CFrame.Angles(0, 0, math.rad(-14)),
-    scarDark,
-    Enum.Material.SmoothPlastic
-)
-weldDetail(
-    head,
-    "ScarForeheadR",
-    Vector3.new(0.08, 0.46, 0.08),
-    CFrame.new(0.38, 0.54, -0.83) * CFrame.Angles(0, 0, math.rad(16)),
-    scarDark,
-    Enum.Material.SmoothPlastic
-)
-weldDetail(
-    head,
-    "ScarCheekL",
-    Vector3.new(0.45, 0.08, 0.08),
-    CFrame.new(-0.56, -0.28, -0.83) * CFrame.Angles(0, 0, math.rad(25)),
-    scarDark,
-    Enum.Material.SmoothPlastic
-)
-weldDetail(
-    head,
-    "ScarCheekR",
-    Vector3.new(0.45, 0.08, 0.08),
-    CFrame.new(0.56, -0.28, -0.83) * CFrame.Angles(0, 0, math.rad(-25)),
-    scarDark,
-    Enum.Material.SmoothPlastic
-)
+for t = -2, 2 do
+    weldSculpt(
+        head,
+        "ToothU_" .. tostring(t),
+        Vector3.new(0.12, 0.14, 0.10),
+        CFrame.new(t * 0.14, -0.22, -0.84),
+        Color3.fromRGB(215, 206, 184),
+        Enum.Material.SmoothPlastic,
+        Enum.MeshType.Sphere
+    )
+    weldSculpt(
+        head,
+        "ToothD_" .. tostring(t),
+        Vector3.new(0.11, 0.12, 0.10),
+        CFrame.new(t * 0.13, -0.44, -0.84),
+        Color3.fromRGB(205, 195, 172),
+        Enum.Material.SmoothPlastic,
+        Enum.MeshType.Sphere
+    )
+end
 
--- === BRAÇOS ENORMES ARTICULADOS + PUNHOS COM DEDOS + ALGEMAS E CORRENTES ===
+-- Braços musculosos arredondados + mãos + algemas cilíndricas + correntes articuladas
 for _, side in { -1, 1 } do
     local tag = if side == -1 then "Left" else "Right"
 
-    local upperArm = makeRigPart(
+    local upperArm = makeSculptPart(
         tag .. "UpperArm",
-        Vector3.new(1.48, 2.05, 1.48),
-        upperTorso.CFrame * CFrame.new(side * 2.55, 0.35, -0.05),
+        Vector3.new(1.58, 2.25, 1.58),
+        upperTorso.CFrame * CFrame.new(side * 2.5, 0.35, -0.05),
         skinPale,
-        Enum.Material.Concrete
+        Enum.Material.Concrete,
+        Enum.MeshType.Sphere
     )
     createMotor(
         tag .. "Shoulder",
         upperTorso,
         upperArm,
-        CFrame.new(side * 2.45, 0.85, -0.05) * CFrame.Angles(math.rad(-8), 0, math.rad(side * 8)),
+        CFrame.new(side * 2.38, 0.85, -0.05) * CFrame.Angles(math.rad(-8), 0, math.rad(side * 8)),
         CFrame.new(0, 0.72, 0)
     )
-    weldDetail(
+    weldSculpt(
         upperArm,
         tag .. "Deltoid",
-        Vector3.new(1.75, 1.42, 1.68),
-        CFrame.new(side * 0.12, 0.55, 0),
-        skinPale
-    )
-    weldDetail(
-        upperArm,
-        tag .. "ArmScar",
-        Vector3.new(0.10, 0.85, 0.10),
-        CFrame.new(side * 0.72, -0.1, -0.45) * CFrame.Angles(0, 0, math.rad(side * 22)),
-        scarDark,
-        Enum.Material.SmoothPlastic
+        Vector3.new(1.92, 1.65, 1.82),
+        CFrame.new(side * 0.08, 0.58, 0),
+        skinPale,
+        Enum.Material.Concrete,
+        Enum.MeshType.Sphere
     )
 
-    local lowerArm = makeRigPart(
+    local lowerArm = makeSculptPart(
         tag .. "LowerArm",
-        Vector3.new(1.32, 1.85, 1.32),
+        Vector3.new(1.42, 2.05, 1.42),
         upperArm.CFrame * CFrame.new(0, -1.75, -0.15),
         skinPale,
-        Enum.Material.Concrete
+        Enum.Material.Concrete,
+        Enum.MeshType.Sphere
     )
     createMotor(
         tag .. "Elbow",
@@ -1101,54 +1694,55 @@ for _, side in { -1, 1 } do
         CFrame.new(0, 0.85, 0)
     )
 
-    local hand = weldDetail(
+    -- Punho arredondado e dedos curvados
+    local hand = weldSculpt(
         lowerArm,
         tag .. "Hand",
-        Vector3.new(1.22, 0.92, 1.24),
-        CFrame.new(0, -1.25, -0.12),
-        skinPale
+        Vector3.new(1.25, 1.05, 1.25),
+        CFrame.new(0, -1.25, -0.10),
+        skinPale,
+        Enum.Material.Concrete,
+        Enum.MeshType.Sphere
     )
-    weldDetail(
+    weldSculpt(
         hand,
         tag .. "Thumb",
-        Vector3.new(0.38, 0.62, 0.44),
-        CFrame.new(-side * 0.55, -0.15, -0.42) * CFrame.Angles(math.rad(28), 0, math.rad(-side * 24)),
-        skinShadow
+        Vector3.new(0.42, 0.65, 0.44),
+        CFrame.new(-side * 0.52, -0.12, -0.38) * CFrame.Angles(math.rad(28), 0, math.rad(-side * 24)),
+        skinBruise,
+        Enum.Material.Concrete,
+        Enum.MeshType.Sphere
     )
     for fingerIdx = 1, 3 do
-        local fOffset = (fingerIdx - 2) * 0.34
-        weldDetail(
+        weldSculpt(
             hand,
             tag .. "Finger_" .. tostring(fingerIdx),
-            Vector3.new(0.28, 0.64, 0.42),
-            CFrame.new(fOffset, -0.58, -0.22) * CFrame.Angles(math.rad(-25), 0, 0),
-            skinShadow
+            Vector3.new(0.32, 0.68, 0.42),
+            CFrame.new((fingerIdx - 2) * 0.34, -0.52, -0.18) * CFrame.Angles(math.rad(-26), 0, 0),
+            skinBruise,
+            Enum.Material.Concrete,
+            Enum.MeshType.Sphere
         )
     end
 
-    weldDetail(
+    -- Algema cilíndrica enferrujada no pulso + elos curvos de corrente
+    weldSculpt(
         lowerArm,
-        tag .. "ShackleMain",
-        Vector3.new(1.52, 0.44, 1.52),
-        CFrame.new(0, -0.58, 0),
+        tag .. "Shackle",
+        Vector3.new(0.56, 1.56, 1.56),
+        CFrame.new(0, -0.58, 0) * CFrame.Angles(0, 0, math.rad(90)),
         ironRust,
-        Enum.Material.CorrodedMetal
-    )
-    weldDetail(
-        lowerArm,
-        tag .. "ShackleRing",
-        Vector3.new(1.58, 0.22, 1.58),
-        CFrame.new(0, -0.28, 0),
-        ironDark,
-        Enum.Material.CorrodedMetal
+        Enum.Material.CorrodedMetal,
+        Enum.MeshType.Cylinder
     )
 
-    local chainRoot = makeRigPart(
+    local chainRoot = makeSculptPart(
         tag .. "ChainRoot",
-        Vector3.new(0.32, 0.52, 0.22),
+        Vector3.new(0.30, 0.56, 0.24),
         lowerArm.CFrame * CFrame.new(side * 0.78, -0.82, 0.1),
         ironRust,
-        Enum.Material.CorrodedMetal
+        Enum.Material.CorrodedMetal,
+        Enum.MeshType.Sphere
     )
     createMotor(
         tag .. "ChainJoint",
@@ -1158,59 +1752,69 @@ for _, side in { -1, 1 } do
         CFrame.new(0, 0.26, 0)
     )
     for linkIdx = 1, 6 do
-        local yDrop = -linkIdx * 0.42
-        local curveBack = linkIdx * 0.14
-        local curveOut = side * (0.08 * linkIdx)
-        weldDetail(
+        weldSculpt(
             chainRoot,
             tag .. "ChainLink_" .. tostring(linkIdx),
-            Vector3.new(0.30, 0.54, 0.20),
-            CFrame.new(curveOut, yDrop, curveBack)
+            Vector3.new(0.30, 0.58, 0.22),
+            CFrame.new(side * (0.07 * linkIdx), -linkIdx * 0.42, linkIdx * 0.14)
                 * CFrame.Angles(math.rad(12), math.rad(if linkIdx % 2 == 0 then 90 else 0), 0),
             if linkIdx % 2 == 0 then ironRust else ironDark,
-            Enum.Material.CorrodedMetal
+            Enum.Material.CorrodedMetal,
+            Enum.MeshType.Sphere
         )
     end
 end
 
--- === PERNAS ARTICULADAS COM CALÇA RASGADA, JOELHOS EXPOSTOS E PÉS PESADOS ===
+-- Pernas arredondadas com calça rasgada e pés esculpidos
 for _, side in { -1, 1 } do
     local tag = if side == -1 then "Left" else "Right"
 
-    local upperLeg = makeRigPart(
+    local upperLeg = makeSculptPart(
         tag .. "UpperLeg",
-        Vector3.new(1.42, 1.6, 1.48),
+        Vector3.new(1.56, 1.85, 1.62),
         lowerTorso.CFrame * CFrame.new(side * 0.92, -1.22, 0),
         pantsDark,
-        Enum.Material.Fabric
+        Enum.Material.Fabric,
+        Enum.MeshType.Sphere
     )
     createMotor(tag .. "Hip", lowerTorso, upperLeg, CFrame.new(side * 0.92, -0.5, 0), CFrame.new(0, 0.72, 0))
-    weldDetail(
+    weldSculpt(
         upperLeg,
-        tag .. "KneeExposed",
-        Vector3.new(0.95, 0.62, 0.45),
-        CFrame.new(0, -0.72, -0.58),
-        skinShadow
+        tag .. "Knee",
+        Vector3.new(1.05, 0.75, 0.72),
+        CFrame.new(0, -0.74, -0.48),
+        skinBruise,
+        Enum.Material.Concrete,
+        Enum.MeshType.Sphere
     )
 
-    local lowerLeg = makeRigPart(
+    local lowerLeg = makeSculptPart(
         tag .. "LowerLeg",
-        Vector3.new(1.32, 1.45, 1.36),
+        Vector3.new(1.42, 1.65, 1.46),
         upperLeg.CFrame * CFrame.new(0, -1.44, 0.05),
         pantsDark,
-        Enum.Material.Fabric
+        Enum.Material.Fabric,
+        Enum.MeshType.Sphere
     )
     createMotor(tag .. "Knee", upperLeg, lowerLeg, CFrame.new(0, -0.78, 0), CFrame.new(0, 0.66, -0.04))
-    weldDetail(
+    weldSculpt(
         lowerLeg,
-        tag .. "PantCuff",
-        Vector3.new(1.42, 0.30, 1.46),
+        tag .. "Cuff",
+        Vector3.new(1.48, 0.40, 1.50),
         CFrame.new(0, -0.46, 0),
-        pantsTrim,
-        Enum.Material.Fabric
+        pantsTorn,
+        Enum.Material.Fabric,
+        Enum.MeshType.Head
     )
-    weldDetail(lowerLeg, tag .. "Ankle", Vector3.new(1.02, 0.38, 1.04), CFrame.new(0, -0.74, 0), skinShadow)
-    weldDetail(lowerLeg, tag .. "Foot", Vector3.new(1.26, 0.52, 1.76), CFrame.new(0, -0.98, -0.24), skinPale)
+    weldSculpt(
+        lowerLeg,
+        tag .. "Foot",
+        Vector3.new(1.28, 0.56, 1.84),
+        CFrame.new(0, -0.98, -0.24),
+        skinPale,
+        Enum.Material.Concrete,
+        Enum.MeshType.Sphere
+    )
 end
 
 local hum = Instance.new("Humanoid")
@@ -1227,5 +1831,5 @@ if recording then
 end
 
 print(
-    "[Bootstrap] Ala Psiquiátrica completa (240x180 studs, 7 alas, 10 portas, 8 armários, 12 nós de patrulha) + Stalker Brutamontes criado!"
+    "[Bootstrap] Manicômio 3 Andares (Subsolo + Térreo + Superior), Portas/Itens detalhados e Gordão esculpido (BruteV3) criados!"
 )

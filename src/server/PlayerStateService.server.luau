@@ -295,7 +295,15 @@ local function bindHidingSpot(inst: Instance)
     end)
 end
 
--- === SISTEMA DE PORTAS INTERATIVAS (TWEEN NO PIVÔ + BARULHO + IA) ===
+-- === SISTEMA DE PORTAS INTERATIVAS (PIVOT TWEEN CONFIÁVEL + BARULHO + IA) ===
+local function setDoorLeafCollide(doorModel: Model, canCollide: boolean)
+    for _, desc in doorModel:GetDescendants() do
+        if desc:IsA("BasePart") and desc.Name ~= "Hinge" and desc:GetAttribute("NoCollide") ~= true then
+            desc.CanCollide = canCollide
+        end
+    end
+end
+
 local function toggleDoor(doorModel: Model, forceOpen: boolean?, actorPlayer: Player?)
     if doorTweens[doorModel] then
         return
@@ -306,8 +314,12 @@ local function toggleDoor(doorModel: Model, forceOpen: boolean?, actorPlayer: Pl
         return
     end
 
+    if doorModel.PrimaryPart ~= hinge then
+        doorModel.PrimaryPart = hinge
+    end
+
     if not doorClosedCFrames[doorModel] then
-        doorClosedCFrames[doorModel] = hinge.CFrame
+        doorClosedCFrames[doorModel] = doorModel:GetPivot()
     end
 
     local isOpen = doorModel:GetAttribute("DoorOpen") == true
@@ -320,18 +332,40 @@ local function toggleDoor(doorModel: Model, forceOpen: boolean?, actorPlayer: Pl
     doorModel:SetAttribute("DoorOpen", targetOpen)
 
     local openAngle = (doorModel:GetAttribute("OpenAngle") :: number?) or 95
+    local startCFrame = doorModel:GetPivot()
     local targetCFrame = if targetOpen
         then doorClosedCFrames[doorModel] * CFrame.Angles(0, math.rad(openAngle), 0)
         else doorClosedCFrames[doorModel]
 
-    local duration = if forceOpen then 0.28 else 0.55
+    local prompt = doorModel:FindFirstChildWhichIsA("ProximityPrompt", true)
+    if prompt then
+        prompt.ActionText = if targetOpen then "Fechar Porta" else "Abrir Porta"
+    end
+
+    setDoorLeafCollide(doorModel, false)
+
+    local cfVal = Instance.new("CFrameValue")
+    cfVal.Value = startCFrame
+    local conn = cfVal.Changed:Connect(function(newCF: CFrame)
+        if doorModel.Parent then
+            doorModel:PivotTo(newCF)
+        end
+    end)
+
+    local duration = if forceOpen then 0.26 else 0.50
     local tween = TweenService:Create(
-        hinge,
+        cfVal,
         TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-        { CFrame = targetCFrame }
+        { Value = targetCFrame }
     )
     tween:Play()
     tween.Completed:Once(function()
+        conn:Disconnect()
+        cfVal:Destroy()
+        if doorModel.Parent then
+            doorModel:PivotTo(targetCFrame)
+            setDoorLeafCollide(doorModel, true)
+        end
         doorTweens[doorModel] = nil
     end)
 
@@ -358,7 +392,7 @@ local function bindDoor(inst: Instance)
         if not root or not hinge or not hinge:IsA("BasePart") then
             return
         end
-        if (root.Position - hinge.Position).Magnitude > (Config.INTERACT_MAX_DISTANCE + 3) then
+        if (root.Position - hinge.Position).Magnitude > (Config.INTERACT_MAX_DISTANCE + 5) then
             return
         end
         toggleDoor(inst, nil, player)

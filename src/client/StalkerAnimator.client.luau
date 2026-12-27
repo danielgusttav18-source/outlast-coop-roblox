@@ -49,8 +49,9 @@ local function resolveStalker(): StalkerMotors?
         return nil
     end
 
-    -- Só anima proceduralmente o rig BruteV2; se o usuário trocar por um R15 customizado com Animator, não interfere
-    if found:GetAttribute("StalkerRigVersion") ~= "BruteV2" then
+    -- Só anima proceduralmente rigs procedurais (BruteV2/BruteV3); se o usuário trocar por um R15 com Animator, não interfere
+    local rigVer = found:GetAttribute("StalkerRigVersion")
+    if rigVer ~= "BruteV2" and rigVer ~= "BruteV3" then
         cachedModel = found
         motors = nil
         return nil
