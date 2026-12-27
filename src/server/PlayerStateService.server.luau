@@ -1,0 +1,580 @@
+--!strict
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local ServerBus = require(script.Parent.ServerBus)
+
+local net = Remotes.Get()
+
+type PlayerState = {
+    Status: "Alive" | "Downed" | "Dead",
+    BleedoutRemaining: number,
+    Battery: number,
+    NightVision: boolean,
+    HideInfo: ServerBus.HideInfo,
+    LastSpottedAt: number,
+    RevivePrompt: ProximityPrompt?,
+    ReviveHoldStart: { [Player]: number },
+}
+
+local states: { [Player]: PlayerState } = {}
+local spotOccupant: { [Model]: Player? } = {}
+local doorTweens: { [Model]: boolean } = {}
+local doorClosedCFrames: { [Model]: CFrame } = {}
+
+local function getRootAndHumanoid(player: Player): (BasePart?, Humanoid?)
+    local char = player.Character
+    if not char then
+        return nil, nil
+    end
+    local root = char:FindFirstChild("HumanoidRootPart")
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if root and root:IsA("BasePart") and hum then
+        return root, hum
+    end
+    return nil, nil
+end
+
+local function disableJumping(hum: Humanoid)
+    hum.UseJumpPower = true
+    hum.JumpPower = 0
+    hum.JumpHeight = 0
+end
+
+local function syncPlayerAttributes(player: Player, st: PlayerState)
+    player:SetAttribute("Status", st.Status)
+    player:SetAttribute("IsHidden", st.HideInfo.IsHidden)
+    player:SetAttribute("Battery", math.floor(st.Battery + 0.5))
+    player:SetAttribute("NightVision", st.NightVision)
+end
+
+local function killPlayerPermanently(player: Player)
+    local st = states[player]
+    if not st or st.Status == "Dead" then
+        return
+    end
+    st.Status = "Dead"
+    st.NightVision = false
+    if st.RevivePrompt then
+        st.RevivePrompt:Destroy()
+        st.RevivePrompt = nil
+    end
+
+    local root, hum = getRootAndHumanoid(player)
+    if root and hum then
+        hum.WalkSpeed = 0
+        disableJumping(hum)
+        hum:SetStateEnabled(Enum.HumanoidStateType.Dead, true)
+        net.ToggleDeathState:FireClient(player, true)
+        hum.Health = 0
+    end
+
+    syncPlayerAttributes(player, st)
+    net.PlayerStatusChanged:FireAllClients(player.UserId, "Dead", 0)
+    if ServerBus.UpdateVoiceIsolation then
+        ServerBus.UpdateVoiceIsolation()
+    end
+end
+
+local function revivePlayer(target: Player)
+    local st = states[target]
+    if not st or st.Status ~= "Downed" then
+        return
+    end
+    st.Status = "Alive"
+    st.BleedoutRemaining = Config.BLEEDOUT_SECONDS
+    if st.RevivePrompt then
+        st.RevivePrompt:Destroy()
+        st.RevivePrompt = nil
+    end
+
+    local _, hum = getRootAndHumanoid(target)
+    if hum then
+        hum.Health = Config.REVIVE_RESTORE_HEALTH
+        hum.WalkSpeed = Config.WALK_SPEED
+        disableJumping(hum)
+    end
+
+    syncPlayerAttributes(target, st)
+    net.PlayerStatusChanged:FireAllClients(target.UserId, "Alive", nil)
+end
+
+local function setPlayerDowned(player: Player)
+    local st = states[player]
+    if not st or st.Status ~= "Alive" then
+        return
+    end
+
+    if st.HideInfo.IsHidden and ServerBus.ForceExitLocker then
+        ServerBus.ForceExitLocker(player, true)
+    end
+
+    st.Status = "Downed"
+    st.BleedoutRemaining = Config.BLEEDOUT_SECONDS
+    st.NightVision = false
+    player:SetAttribute("IsCrouched", false)
+
+    local root, hum = getRootAndHumanoid(player)
+    if root and hum then
+        hum.Health = 5
+        hum.WalkSpeed = Config.DOWNED_SPEED
+        disableJumping(hum)
+
+        local prompt = Instance.new("ProximityPrompt")
+        prompt.Name = "RevivePrompt"
+        prompt.ActionText = "Reanimar Aliado"
+        prompt.ObjectText = player.DisplayName
+        prompt.HoldDuration = Config.REVIVE_HOLD_SECONDS
+        prompt.MaxActivationDistance = Config.REVIVE_MAX_DISTANCE
+        prompt.RequiresLineOfSight = false
+        prompt.Parent = root
+        st.RevivePrompt = prompt
+        st.ReviveHoldStart = {}
+
+        prompt.PromptButtonHoldBegan:Connect(function(reviver: Player)
+            if reviver == player then
+                return
+            end
+            local revState = states[reviver]
+            if not revState or revState.Status ~= "Alive" then
+                return
+            end
+            local revRoot = getRootAndHumanoid(reviver)
+            if
+                not revRoot
+                or (revRoot.Position - root.Position).Magnitude > (Config.REVIVE_MAX_DISTANCE + 2)
+            then
+                return
+            end
+            st.ReviveHoldStart[reviver] = os.clock()
+        end)
+
+        prompt.PromptButtonHoldEnded:Connect(function(reviver: Player)
+            local stamp = st.ReviveHoldStart[reviver]
+            task.delay(0.3, function()
+                if st.ReviveHoldStart[reviver] == stamp then
+                    st.ReviveHoldStart[reviver] = nil
+                end
+            end)
+        end)
+
+        prompt.Triggered:Connect(function(reviver: Player)
+            if reviver == player or (st.Status :: string) ~= "Downed" then
+                return
+            end
+            local revState = states[reviver]
+            if not revState or revState.Status ~= "Alive" then
+                return
+            end
+            local revRoot = getRootAndHumanoid(reviver)
+            if
+                not revRoot
+                or (revRoot.Position - root.Position).Magnitude > (Config.REVIVE_MAX_DISTANCE + 3)
+            then
+                return
+            end
+            local beganAt = st.ReviveHoldStart[reviver]
+            if not beganAt or (os.clock() - beganAt) < (Config.REVIVE_HOLD_SECONDS - 0.35) then
+                return
+            end
+            st.ReviveHoldStart[reviver] = nil
+            revivePlayer(player)
+        end)
+    end
+
+    syncPlayerAttributes(player, st)
+    net.PlayerStatusChanged:FireAllClients(player.UserId, "Downed", st.BleedoutRemaining)
+end
+
+-- === SISTEMA DE ARMÁRIOS (HIDING SPOTS) ===
+local function exitLocker(player: Player, pulledByStalker: boolean)
+    local st = states[player]
+    if not st or not st.HideInfo.IsHidden then
+        return
+    end
+
+    local spot = st.HideInfo.SpotModel
+    st.HideInfo.IsHidden = false
+    st.HideInfo.SpotModel = nil
+    st.HideInfo.EnteredInSight = false
+
+    if spot then
+        spotOccupant[spot] = nil
+        local prompt = spot:FindFirstChildWhichIsA("ProximityPrompt", true)
+        if prompt then
+            prompt.Enabled = true
+        end
+    end
+
+    local root, hum = getRootAndHumanoid(player)
+    if root and hum then
+        root.Anchored = false
+        if spot then
+            local exitPart = spot:FindFirstChild("ExitPart")
+            if exitPart and exitPart:IsA("BasePart") then
+                root.CFrame = exitPart.CFrame + Vector3.new(0, 2.5, 0)
+            end
+        end
+        hum.WalkSpeed = if st.Status == "Downed" then Config.DOWNED_SPEED else Config.WALK_SPEED
+    end
+
+    syncPlayerAttributes(player, st)
+    net.HidingStateChanged:FireClient(player, false, nil)
+
+    if pulledByStalker and root then
+        net.StalkerEventFx:FireClient(player, "PulledFromLocker")
+        ServerBus.EmitNoise(root.Position, Config.NOISE_RADIUS.DoorSlam, "LockerPull", player)
+    end
+end
+
+local function enterLocker(player: Player, spot: Model)
+    local st = states[player]
+    if not st or st.Status ~= "Alive" or st.HideInfo.IsHidden then
+        return
+    end
+    if spotOccupant[spot] ~= nil then
+        return
+    end
+
+    local root, hum = getRootAndHumanoid(player)
+    local camPart = spot:FindFirstChild("LockerCam")
+    if not root or not hum or not camPart or not camPart:IsA("BasePart") then
+        return
+    end
+
+    if (root.Position - camPart.Position).Magnitude > (Config.INTERACT_MAX_DISTANCE + 3) then
+        return
+    end
+
+    spotOccupant[spot] = player
+    local spottedRecently = (os.clock() - st.LastSpottedAt) <= Config.STALKER.LockerCheckSightWindow
+    st.HideInfo = {
+        IsHidden = true,
+        SpotModel = spot,
+        EnteredAt = os.clock(),
+        EnteredInSight = spottedRecently,
+    }
+
+    local prompt = spot:FindFirstChildWhichIsA("ProximityPrompt", true)
+    if prompt then
+        prompt.Enabled = false
+    end
+
+    hum.WalkSpeed = 0
+    root.Anchored = true
+    root.CFrame = camPart.CFrame * CFrame.new(0, -1.6, 0.5)
+
+    syncPlayerAttributes(player, st)
+    net.HidingStateChanged:FireClient(player, true, camPart.CFrame)
+    ServerBus.EmitNoise(camPart.Position, Config.NOISE_RADIUS.Walk, "LockerEnter", player)
+end
+
+local function bindHidingSpot(inst: Instance)
+    if not inst:IsA("Model") then
+        return
+    end
+    local prompt = inst:FindFirstChildWhichIsA("ProximityPrompt", true)
+    if not prompt then
+        return
+    end
+    prompt.Triggered:Connect(function(player: Player)
+        enterLocker(player, inst)
+    end)
+end
+
+-- === SISTEMA DE PORTAS INTERATIVAS (TWEEN NO PIVÔ + BARULHO + IA) ===
+local function toggleDoor(doorModel: Model, forceOpen: boolean?, actorPlayer: Player?)
+    if doorTweens[doorModel] then
+        return
+    end
+
+    local hinge = doorModel:FindFirstChild("Hinge")
+    if not hinge or not hinge:IsA("BasePart") then
+        return
+    end
+
+    if not doorClosedCFrames[doorModel] then
+        doorClosedCFrames[doorModel] = hinge.CFrame
+    end
+
+    local isOpen = doorModel:GetAttribute("DoorOpen") == true
+    local targetOpen = if forceOpen ~= nil then forceOpen else not isOpen
+    if targetOpen == isOpen then
+        return
+    end
+
+    doorTweens[doorModel] = true
+    doorModel:SetAttribute("DoorOpen", targetOpen)
+
+    local openAngle = (doorModel:GetAttribute("OpenAngle") :: number?) or 95
+    local targetCFrame = if targetOpen
+        then doorClosedCFrames[doorModel] * CFrame.Angles(0, math.rad(openAngle), 0)
+        else doorClosedCFrames[doorModel]
+
+    local duration = if forceOpen then 0.28 else 0.55
+    local tween = TweenService:Create(
+        hinge,
+        TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+        { CFrame = targetCFrame }
+    )
+    tween:Play()
+    tween.Completed:Once(function()
+        doorTweens[doorModel] = nil
+    end)
+
+    local radius = if forceOpen then Config.NOISE_RADIUS.DoorSlam else Config.NOISE_RADIUS.Door
+    ServerBus.EmitNoise(hinge.Position, radius, if forceOpen then "DoorBash" else "DoorToggle", actorPlayer)
+end
+
+local function bindDoor(inst: Instance)
+    if not inst:IsA("Model") then
+        return
+    end
+    local prompt = inst:FindFirstChildWhichIsA("ProximityPrompt", true)
+    if not prompt then
+        return
+    end
+    prompt.Triggered:Connect(function(player: Player)
+        local st = states[player]
+        if not st or st.Status ~= "Alive" or st.HideInfo.IsHidden then
+            return
+        end
+        local root = getRootAndHumanoid(player)
+        local hinge = inst:FindFirstChild("Hinge")
+        if not root or not hinge or not hinge:IsA("BasePart") then
+            return
+        end
+        if (root.Position - hinge.Position).Magnitude > (Config.INTERACT_MAX_DISTANCE + 3) then
+            return
+        end
+        toggleDoor(inst, nil, player)
+    end)
+end
+
+-- === CONEXÕES NO SERVERBUS ===
+ServerBus.DamagePlayer = function(player: Player, amount: number)
+    local st = states[player]
+    if not st or st.Status == "Dead" then
+        return
+    end
+    if amount <= 0 or amount ~= amount or amount == math.huge then
+        return
+    end
+
+    local _, hum = getRootAndHumanoid(player)
+    if not hum then
+        return
+    end
+
+    if st.Status == "Downed" then
+        killPlayerPermanently(player)
+        return
+    end
+
+    local nextHealth = hum.Health - amount
+    if nextHealth <= 5 then
+        setPlayerDowned(player)
+    else
+        hum.Health = nextHealth
+        net.StalkerEventFx:FireClient(player, "HitImpact")
+    end
+end
+
+ServerBus.ForceExitLocker = exitLocker
+
+ServerBus.GetHideInfo = function(player: Player): ServerBus.HideInfo
+    local st = states[player]
+    if st then
+        return st.HideInfo
+    end
+    return { IsHidden = false, SpotModel = nil, EnteredAt = 0, EnteredInSight = false }
+end
+
+ServerBus.MarkPlayerSpotted = function(player: Player)
+    local st = states[player]
+    if st then
+        st.LastSpottedAt = os.clock()
+    end
+end
+
+ServerBus.WasRecentlySpotted = function(player: Player, windowSeconds: number): boolean
+    local st = states[player]
+    return st ~= nil and (os.clock() - st.LastSpottedAt) <= windowSeconds
+end
+
+ServerBus.IsPlayerAlive = function(player: Player): boolean
+    local st = states[player]
+    return st ~= nil and st.Status ~= "Dead"
+end
+
+ServerBus.IsPlayerDowned = function(player: Player): boolean
+    local st = states[player]
+    return st ~= nil and st.Status == "Downed"
+end
+
+ServerBus.OpenDoorByAI = function(doorModel: Model)
+    toggleDoor(doorModel, true, nil)
+end
+
+ServerBus.GetAliveAndActivePlayers = function(): { Player }
+    local result: { Player } = {}
+    for player, st in states do
+        if player.Parent == Players and st.Status == "Alive" then
+            table.insert(result, player)
+        end
+    end
+    return result
+end
+
+-- === REMOTES DE CLIENTE (VISÃO NOTURNA, BATERIA, AGACHAR, SAIR DO ARMÁRIO) ===
+net.ToggleNightVision.OnServerEvent:Connect(function(player: Player, wantEnabled: unknown)
+    if typeof(wantEnabled) ~= "boolean" then
+        return
+    end
+    local st = states[player]
+    if not st or st.Status ~= "Alive" then
+        return
+    end
+    if wantEnabled and st.Battery <= 0.5 then
+        st.NightVision = false
+    else
+        st.NightVision = wantEnabled
+    end
+    syncPlayerAttributes(player, st)
+    net.BatteryUpdated:FireClient(player, st.Battery, st.NightVision)
+end)
+
+net.InteractRequest.OnServerEvent:Connect(function(player: Player, action: unknown, value: unknown)
+    if typeof(action) ~= "string" then
+        return
+    end
+    local st = states[player]
+    if not st then
+        return
+    end
+
+    if action == "ExitLocker" and st.HideInfo.IsHidden then
+        exitLocker(player, false)
+    elseif action == "SetCrouch" then
+        if st.Status == "Alive" and typeof(value) == "boolean" then
+            player:SetAttribute("IsCrouched", value)
+        end
+    elseif action == "ReloadBattery" then
+        if st.Status == "Alive" then
+            local spare = (player:GetAttribute("SpareBatteries") :: number?) or 0
+            if spare > 0 and st.Battery < (Config.BATTERY_MAX - 5) then
+                player:SetAttribute("SpareBatteries", spare - 1)
+                st.Battery = math.min(Config.BATTERY_MAX, st.Battery + Config.BATTERY_REFILL_AMOUNT)
+                syncPlayerAttributes(player, st)
+                net.BatteryUpdated:FireClient(player, st.Battery, st.NightVision)
+            end
+        end
+    elseif action == "DistractionWhistle" then
+        if st.Status == "Alive" then
+            local root = getRootAndHumanoid(player)
+            if root then
+                ServerBus.EmitNoise(root.Position, Config.NOISE_RADIUS.Distraction, "Distraction", player)
+            end
+        end
+    end
+end)
+
+-- === CICLO DE VIDA DO PERSONAGEM ===
+local function setupCharacter(player: Player, character: Model)
+    local hum = character:WaitForChild("Humanoid") :: Humanoid
+    hum.MaxHealth = Config.MAX_HEALTH
+    hum.Health = Config.MAX_HEALTH
+    hum.WalkSpeed = Config.WALK_SPEED
+    disableJumping(hum)
+    hum:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
+
+    local defaultHealth = character:FindFirstChild("Health")
+    if defaultHealth and defaultHealth:IsA("Script") then
+        defaultHealth.Disabled = true
+    end
+
+    net.ToggleDeathState:FireClient(player, false)
+end
+
+local function onPlayerAdded(player: Player)
+    if states[player] then
+        return
+    end
+    player:SetAttribute("SpareBatteries", Config.SPARE_BATTERIES_START)
+    player:SetAttribute("CarriedFuses", 0)
+    player:SetAttribute("IsCrouched", false)
+    states[player] = {
+        Status = "Alive",
+        BleedoutRemaining = Config.BLEEDOUT_SECONDS,
+        Battery = Config.BATTERY_START,
+        NightVision = false,
+        HideInfo = { IsHidden = false, SpotModel = nil, EnteredAt = 0, EnteredInSight = false },
+        LastSpottedAt = -999,
+        RevivePrompt = nil,
+        ReviveHoldStart = {},
+    }
+    syncPlayerAttributes(player, states[player])
+
+    player.CharacterAdded:Connect(function(char: Model)
+        setupCharacter(player, char)
+    end)
+    if player.Character then
+        setupCharacter(player, player.Character)
+    end
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, existingPlayer in Players:GetPlayers() do
+    task.spawn(onPlayerAdded, existingPlayer)
+end
+
+Players.PlayerRemoving:Connect(function(player: Player)
+    local st = states[player]
+    if st and st.HideInfo.SpotModel then
+        spotOccupant[st.HideInfo.SpotModel] = nil
+    end
+    states[player] = nil
+end)
+
+-- Loop de 0.5s: dreno de bateria da visão noturna e temporizador de sangramento (Downed)
+task.spawn(function()
+    local STEP = 0.5
+    while true do
+        task.wait(STEP)
+        for player, st in states do
+            if player.Parent ~= Players then
+                continue
+            end
+
+            if st.NightVision and st.Status == "Alive" then
+                st.Battery = math.max(0, st.Battery - Config.NV_DRAIN_PER_SEC * STEP)
+                if st.Battery <= 0 then
+                    st.NightVision = false
+                end
+                syncPlayerAttributes(player, st)
+                net.BatteryUpdated:FireClient(player, st.Battery, st.NightVision)
+            end
+
+            if st.Status == "Downed" then
+                st.BleedoutRemaining = math.max(0, st.BleedoutRemaining - STEP)
+                if st.BleedoutRemaining <= 0 then
+                    killPlayerPermanently(player)
+                end
+            end
+        end
+    end
+end)
+
+for _, inst in CollectionService:GetTagged(Config.TAGS.HidingSpot) do
+    bindHidingSpot(inst)
+end
+for _, inst in CollectionService:GetTagged(Config.TAGS.Door) do
+    bindDoor(inst)
+end
+CollectionService:GetInstanceAddedSignal(Config.TAGS.HidingSpot):Connect(bindHidingSpot)
+CollectionService:GetInstanceAddedSignal(Config.TAGS.Door):Connect(bindDoor)

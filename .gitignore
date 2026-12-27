@@ -1,0 +1,13 @@
+# .gitignore (respeitado pelo Antigravity para não desperdiçar contexto)
+sourcemap.json
+globalTypes.d.luau
+roblox.toml
+Packages/
+ServerPackages/
+DevPackages/
+*.rbxl
+*.rbxlx
+*.rbxm
+*.rbxmx
+.DS_Store
+node_modules/
