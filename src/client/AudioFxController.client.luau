@@ -536,6 +536,11 @@ net.AudioCue.OnClientEvent:Connect(function(cueName: unknown, worldPos: unknown,
         playOneShot2D(AssetCatalog.Audio.Player.DownedImpact, 0.95)
     elseif cueName == "PlayerRevived" then
         playOneShot2D(AssetCatalog.Audio.Player.RevivedCue, 0.85)
+    elseif cueName == "WalriderScare" then
+        playOneShot2D(AssetCatalog.Audio.Music.ChaseStinger, 0.65, 1.15)
+        if pos then
+            playOneShot3D(AssetCatalog.Audio.Stalker.SpotScream, pos, 0.75, 48, true, 0.72)
+        end
     end
 end)
 

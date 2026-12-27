@@ -743,6 +743,10 @@ end)
 net.StalkerEventFx.OnClientEvent:Connect(function(kind: string)
     if kind == "HitImpact" or kind == "PulledFromLocker" then
         hitFlashAlpha = 0.72
+    elseif kind == "WalriderScare" then
+        shutterAlpha = 0.62
+        heartbeatPulse = 1.0
+        stalkerProximity = math.max(stalkerProximity, 0.78)
     end
 end)
 
