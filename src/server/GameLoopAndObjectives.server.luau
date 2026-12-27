@@ -45,12 +45,12 @@ local function setObjectVisible(inst: Instance, visible: boolean)
     local transparency = if visible then 0 else 1
     if inst:IsA("BasePart") then
         inst.Transparency = transparency
-        inst.CanCollide = visible
+        inst.CanCollide = false
     end
     for _, d in inst:GetDescendants() do
         if d:IsA("BasePart") then
             d.Transparency = transparency
-            d.CanCollide = visible
+            d.CanCollide = false
         end
     end
 end

@@ -35,7 +35,7 @@ local currentLocoTrack: AnimationTrack? = nil
 local waypoints: { PathWaypoint } = {}
 local waypointIndex = 1
 local lastPathCompute = 0
-local patrolIndex = 1
+local currentPatrolGoal: Vector3? = nil
 
 -- Watchdog anti-travamento: impede o Gordão de ficar parado sem fazer nada
 local lastProgressPos: Vector3? = nil
@@ -43,7 +43,7 @@ local lastProgressTime = os.clock()
 
 local activePath = PathfindingService:CreatePath({
     AgentRadius = 1.65,
-    AgentHeight = 8.0,
+    AgentHeight = 7.4,
     AgentCanJump = false,
     AgentCanClimb = false,
     WaypointSpacing = 4,
@@ -387,7 +387,7 @@ ServerBus.OnNoise(function(event: ServerBus.NoiseEvent)
     if isPossessed or not stalkerRoot then
         return
     end
-    if event.Position.X < -118 then
+    if workspace:FindFirstChild("MountMassiveMap") and event.Position.X < -118 then
         return
     end
     local dist = (event.Position - stalkerRoot.Position).Magnitude
@@ -495,23 +495,27 @@ local function chooseNextPatrolNode(sameFloorOnly: boolean)
     end
     local nodes = getPatrolPositions(if sameFloorOnly then stalkerRoot.Position.Y else nil)
     if #nodes == 0 then
+        currentPatrolGoal = nil
         return
     end
     -- Escolhe um nó diferente e distante do atual para manter patrulha dinâmica
-    local bestIdx = (patrolIndex % #nodes) + 1
-    for _ = 1, 5 do
-        local candidate = math.random(1, #nodes)
-        if (nodes[candidate] - stalkerRoot.Position).Magnitude > 16 then
-            bestIdx = candidate
+    local chosen = nodes[math.random(1, #nodes)]
+    for _ = 1, 6 do
+        local candidate = nodes[math.random(1, #nodes)]
+        local farFromSelf = (candidate - stalkerRoot.Position).Magnitude > 16
+        local differentFromPrev = not currentPatrolGoal or (candidate - currentPatrolGoal).Magnitude > 4
+        if farFromSelf and differentFromPrev then
+            chosen = candidate
             break
         end
     end
-    patrolIndex = bestIdx
-    if not computePathTo(nodes[patrolIndex]) then
+    currentPatrolGoal = chosen
+    if not computePathTo(chosen) then
         -- Fallback para outro nó no mesmo andar
         local localNodes = getPatrolPositions(stalkerRoot.Position.Y)
         if #localNodes > 0 then
             local pick = localNodes[math.random(1, #localNodes)]
+            currentPatrolGoal = pick
             if not computePathTo(pick) and stalkerHumanoid then
                 stalkerHumanoid:MoveTo(pick)
             end
@@ -716,12 +720,11 @@ task.spawn(function()
                 nextAmbientPatrolCallout = now + math.random(20, 34)
                 emitLittlePigCallout(false)
             end
-            local nodes = getPatrolPositions(nil)
-            if #nodes > 0 then
-                if patrolIndex > #nodes then
-                    patrolIndex = 1
-                end
-                local goal = nodes[patrolIndex]
+            if not currentPatrolGoal then
+                chooseNextPatrolNode(true)
+            end
+            local goal = currentPatrolGoal
+            if goal then
                 local dist = (goal - stalkerRoot.Position).Magnitude
                 if dist <= 5.5 then
                     chooseNextPatrolNode(math.random() < 0.72)

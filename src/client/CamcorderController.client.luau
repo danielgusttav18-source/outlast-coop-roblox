@@ -444,7 +444,10 @@ objMainText.TextWrapped = true
 objMainText.TextXAlignment = Enum.TextXAlignment.Left
 objMainText.TextYAlignment = Enum.TextYAlignment.Top
 objMainText.TextColor3 = Color3.fromRGB(238, 242, 238)
-objMainText.Text = "Passe pelo portão, explore o Manicômio, pegue 3 Fusíveis e ligue o Gerador no Subsolo."
+objMainText.Text = string.format(
+    "Explore os 3 andares do Manicômio, encontre %d Fusíveis e religue o Gerador no Porão.",
+    Config.FUSES_REQUIRED
+)
 objMainText.ZIndex = 5
 objMainText.Parent = rightPanel
 
@@ -457,7 +460,7 @@ objProgress.TextSize = 12
 objProgress.TextWrapped = true
 objProgress.TextXAlignment = Enum.TextXAlignment.Left
 objProgress.TextColor3 = Color3.fromRGB(255, 210, 110)
-objProgress.Text = "Fusíveis: 0/3 instalados | Mochila: 0"
+objProgress.Text = string.format("Fusíveis: 0/%d instalados | Mochila: 0", Config.FUSES_REQUIRED)
 objProgress.ZIndex = 5
 objProgress.Parent = rightPanel
 
@@ -574,6 +577,11 @@ end
 
 unlockBtn.MouseButton1Click:Connect(function()
     if activeSafeId then
+        net.SafeUnlockRequest:FireServer(activeSafeId, codeBox.Text)
+    end
+end)
+codeBox.FocusLost:Connect(function(enterPressed: boolean)
+    if enterPressed and activeSafeId and safeModal.Visible then
         net.SafeUnlockRequest:FireServer(activeSafeId, codeBox.Text)
     end
 end)

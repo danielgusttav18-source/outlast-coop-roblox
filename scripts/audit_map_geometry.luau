@@ -175,15 +175,17 @@ if shadowLights > 16 then
     )
 end
 
--- 6. Verifica itens escondidos em gavetas e armarios de vidro
+-- 6. Verifica itens escondidos em gavetas, armarios de vidro, cofres e NPCs
 local drawers = #CollectionService:GetTagged("SearchableDrawer")
 local cabinets = #CollectionService:GetTagged("GlassCabinet")
 local fuses = #CollectionService:GetTagged("ObjectiveFuse")
-if drawers < 4 or cabinets < 2 or fuses < 3 then
+local safes = #CollectionService:GetTagged("HorrorSafe")
+local npcs = #CollectionService:GetTagged("StoryNPC")
+if drawers < 4 or cabinets < 2 or fuses < 5 then
     table.insert(
         fails,
         string.format(
-            "Contagem insuficiente: gavetas=%d, armariosVidro=%d, fusiveis=%d.",
+            "Contagem insuficiente: gavetas=%d, armariosVidro=%d, fusiveis=%d (minimo 5).",
             drawers,
             cabinets,
             fuses
@@ -194,10 +196,12 @@ end
 print("=== [AUDIT MAP GEOMETRY] ===")
 print(
     string.format(
-        "Gavetas=%d | ArmariosVidro=%d | Fusiveis=%d | MaterialVariants=%d | LuzesComSombra=%d",
+        "Gavetas=%d | ArmariosVidro=%d | Fusiveis=%d | Cofres=%d | NPCs=%d | MaterialVariants=%d | LuzesComSombra=%d",
         drawers,
         cabinets,
         fuses,
+        safes,
+        npcs,
         variantCount,
         shadowLights
     )

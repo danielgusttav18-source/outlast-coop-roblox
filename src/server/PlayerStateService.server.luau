@@ -722,7 +722,8 @@ net.SafeUnlockRequest.OnServerEvent:Connect(function(player: Player, safeId: unk
             if not root or (root.Position - inst:GetPivot().Position).Magnitude > 14 then
                 return
             end
-            if code == expected then
+            local cleanCode = string.gsub(code, "%s+", "")
+            if cleanCode == expected then
                 inst:SetAttribute("Unlocked", true)
                 local door = inst:FindFirstChild("SafeDoor")
                 if door and door:IsA("BasePart") then
@@ -740,6 +741,8 @@ net.SafeUnlockRequest.OnServerEvent:Connect(function(player: Player, safeId: unk
                 player:SetAttribute("Medicines", math.min(Config.MAX_MEDICINES, meds + 1))
                 local bands = (player:GetAttribute("Bandages") :: number?) or 0
                 player:SetAttribute("Bandages", math.min(Config.MAX_BANDAGES, bands + 1))
+                ServerBus.BroadcastAudioCue("DoorToggle", inst:GetPivot().Position, nil, nil)
+                ServerBus.BroadcastAudioCue("FusePickup", nil, player, nil)
                 net.SafePromptOpened:FireClient(player, safeId, "UNLOCKED")
             else
                 net.SafePromptOpened:FireClient(player, safeId, "WRONG")

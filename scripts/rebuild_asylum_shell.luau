@@ -344,7 +344,7 @@ end
 local function addBloodPool(pos: Vector3, radiusX: number, radiusZ: number, fresh: boolean?)
     local col = if fresh then BLOOD_FRESH else BLOOD_DRIED
     local refl = if fresh then 0.24 else 0.08
-    makePart({
+    local core = makePart({
         Name = "BloodPoolCore",
         Size = Vector3.new(radiusX, 0.04, radiusZ),
         CFrame = CFrame.new(pos) * CFrame.Angles(0, math.rad((pos.X * 19 + pos.Z * 11) % 180), 0),
@@ -352,18 +352,20 @@ local function addBloodPool(pos: Vector3, radiusX: number, radiusZ: number, fres
         Material = Enum.Material.SmoothPlastic,
         Reflectance = refl,
         Transparency = 0.14,
-        Shape = Enum.PartType.Cylinder,
         CanCollide = false,
         CanQuery = false,
         CastShadow = false,
         Parent = bloodFolder,
     })
+    local coreMesh = Instance.new("SpecialMesh")
+    coreMesh.MeshType = Enum.MeshType.Sphere
+    coreMesh.Parent = core
     -- Gotas satelites irregulares para nao parecer um circulo artificial
     for i = 1, 5 do
         local ang = i * 1.25 + (pos.X * 0.2)
         local dist = (radiusX + radiusZ) * 0.34 + (i % 3) * 0.45
         local dropSz = 0.25 + (i % 3) * 0.22
-        makePart({
+        local drop = makePart({
             Name = "BloodDrop",
             Size = Vector3.new(dropSz, 0.035, dropSz * 1.3),
             CFrame = CFrame.new(pos.X + math.cos(ang) * dist, pos.Y, pos.Z + math.sin(ang) * dist)
@@ -377,6 +379,9 @@ local function addBloodPool(pos: Vector3, radiusX: number, radiusZ: number, fres
             CastShadow = false,
             Parent = bloodFolder,
         })
+        local dropMesh = Instance.new("SpecialMesh")
+        dropMesh.MeshType = Enum.MeshType.Sphere
+        dropMesh.Parent = drop
     end
 end
 
@@ -1065,22 +1070,23 @@ local function buildSqueezeDivider(name: string, xPos: number)
     buildWallSpan(
         name .. "_N",
         Vector3.new(xPos, 0, -32),
-        Vector3.new(xPos, 0, -2.0),
+        Vector3.new(xPos, 0, -2.15),
         Y_UPPER,
         11,
         false,
         nil
     )
-    buildWallSpan(name .. "_S", Vector3.new(xPos, 0, 0.35), Vector3.new(xPos, 0, 26), Y_UPPER, 11, false, nil)
+    buildWallSpan(name .. "_S", Vector3.new(xPos, 0, 0.50), Vector3.new(xPos, 0, 26), Y_UPPER, 11, false, nil)
     local gapBlock = makePart({
         Name = "SqueezeGap_" .. name,
-        Size = Vector3.new(1.4, 9.0, 2.35),
+        Size = Vector3.new(1.4, 9.0, 2.65),
         CFrame = CFrame.new(xPos, Y_UPPER + 4.5, -0.825),
         Transparency = 1,
         CanCollide = false,
         CanQuery = false,
         Parent = archFolder,
     })
+    CollectionService:AddTag(gapBlock, "SqueezeGap")
     local mod = Instance.new("PathfindingModifier")
     mod.Label = "RestrictedZone"
     mod.PassThrough = false
@@ -1088,6 +1094,13 @@ local function buildSqueezeDivider(name: string, xPos: number)
     addWallSign(
         archFolder,
         CFrame.new(xPos - 0.65, Y_UPPER + 9.4, -0.825) * CFrame.Angles(0, math.rad(90), 0),
+        4.6,
+        "FENDA ESTREITA",
+        Color3.fromRGB(255, 220, 120)
+    )
+    addWallSign(
+        archFolder,
+        CFrame.new(xPos + 0.65, Y_UPPER + 9.4, -0.825) * CFrame.Angles(0, math.rad(-90), 0),
         4.6,
         "FENDA ESTREITA",
         Color3.fromRGB(255, 220, 120)
@@ -1633,8 +1646,8 @@ local function buildDetailedShelf(name: string, cf: CFrame, width: number)
         })
         makePart({
             Name = "Jar_" .. tostring(idx),
-            Size = Vector3.new(0.45, 0.65, 0.45),
-            CFrame = cf * CFrame.new(width * 0.22, sy + 0.38, -0.1),
+            Size = Vector3.new(0.65, 0.45, 0.45),
+            CFrame = cf * CFrame.new(width * 0.22, sy + 0.38, -0.1) * CFrame.Angles(0, 0, math.rad(90)),
             Color = Color3.fromRGB(140, 178, 160),
             Material = Enum.Material.Glass,
             Transparency = 0.42,
@@ -2373,8 +2386,8 @@ local function buildHorrorSafe(safeId: string, cf: CFrame, codeHint: string)
     })
     makePart({
         Name = "SafeDial",
-        Size = Vector3.new(0.55, 0.55, 0.16),
-        CFrame = cf * CFrame.new(0.55, 1.75, -1.46),
+        Size = Vector3.new(0.16, 0.55, 0.55),
+        CFrame = cf * CFrame.new(0.55, 1.75, -1.46) * CFrame.Angles(0, math.rad(90), 0),
         Color = Color3.fromRGB(190, 195, 192),
         Material = Enum.Material.Metal,
         Shape = Enum.PartType.Cylinder,
@@ -2545,7 +2558,7 @@ end
 -- =============================================================================
 
 -- === CORREDOR PRINCIPAL DO TERREO ===
-buildWheelchairProp("Wheelchair_HallW", CFrame.new(-38, Y_GROUND, -4.2) * CFrame.Angles(0, math.rad(125), 0))
+buildWheelchairProp("Wheelchair_HallW", CFrame.new(-42, Y_GROUND, -4.4) * CFrame.Angles(0, math.rad(125), 0))
 buildWheelchairProp("Wheelchair_HallE", CFrame.new(34, Y_GROUND, 4.2) * CFrame.Angles(0, math.rad(-45), 0))
 addBloodDragTrail(Vector3.new(-36, Y_GROUND + 0.03, -3.5), Vector3.new(-22, Y_GROUND + 0.03, 1.5), 1.6)
 addBloodDragTrail(Vector3.new(26, Y_GROUND + 0.03, -5.0), Vector3.new(38, Y_GROUND + 0.03, 3.0), 1.4)
@@ -2724,7 +2737,7 @@ buildTable(
 )
 buildChair("Chair_Ref1", CFrame.new(-26, Y_GROUND, 17.0), false)
 buildChair("Chair_Ref2", CFrame.new(-20, Y_GROUND, 23.0) * CFrame.Angles(0, math.rad(180), 0), false)
-buildChair("Chair_Ref3", CFrame.new(-13, Y_GROUND, 25.5), true)
+buildChair("Chair_Ref3", CFrame.new(-13.5, Y_GROUND, 23.5), true)
 buildDrawerUnit(
     "Desk_Refeitorio",
     CFrame.new(-33.5, Y_GROUND, 34) * CFrame.Angles(0, math.rad(-90), 0),
@@ -2873,14 +2886,14 @@ buildHidingLocker("Locker_Boiler", CFrame.new(36.4, Y_BASEMENT, 16) * CFrame.Ang
 -- === 2o ANDAR — ALA PSIQUIATRICA SUPERIOR (Y = +12) ===
 buildWheelchairProp(
     "Wheelchair_UpperHall",
-    CFrame.new(6, Y_UPPER, 30.5) * CFrame.Angles(0, math.rad(-120), 0)
+    CFrame.new(19, Y_UPPER, 30.5) * CFrame.Angles(0, math.rad(-120), 0)
 )
 addBloodDragTrail(Vector3.new(-26, Y_UPPER + 0.03, 24), Vector3.new(-8, Y_UPPER + 0.03, 33), 1.5)
 
--- SALA 14 (2o ANDAR): SALA DO DIRETOR (X: -84..-44, Z: -32..26)
+-- SALA 14 (2o ANDAR): SALA DO DIRETOR (X: -84..-44, Z: -32..26, descontando Escada Oeste X: -84..-74, Z: 7..40)
 buildTable("DirectorDesk", CFrame.new(-64, Y_UPPER, -16), 9.5, 3.6, 3.0, false)
 buildChair("Chair_Director", CFrame.new(-64, Y_UPPER, -19.5) * CFrame.Angles(0, math.rad(165), 0), false)
-buildWaitingBench("DirectorSofa", CFrame.new(-80.5, Y_UPPER, 6) * CFrame.Angles(0, math.rad(-90), 0), 8.5)
+buildWaitingBench("DirectorSofa", CFrame.new(-80.5, Y_UPPER, -6) * CFrame.Angles(0, math.rad(-90), 0), 8.5)
 buildDetailedShelf("Shelf_Dir1", CFrame.new(-46.4, Y_UPPER, -18) * CFrame.Angles(0, math.rad(90), 0), 7.0)
 buildDrawerUnit(
     "Desk_Director",
@@ -2894,7 +2907,7 @@ buildHorrorSafe(
     CFrame.new(-80.5, Y_UPPER, -24) * CFrame.Angles(0, math.rad(-90), 0),
     "Dica: o paciente no Necrotério do Porão sabe a senha (1973)."
 )
-buildHidingLocker("Locker_Dir", CFrame.new(-81.6, Y_UPPER, 18) * CFrame.Angles(0, math.rad(-90), 0))
+buildHidingLocker("Locker_Dir", CFrame.new(-71.8, Y_UPPER, 18) * CFrame.Angles(0, math.rad(-90), 0))
 
 -- SALA 15 (2o ANDAR): SALA DE CIRURGIA (X: -44..-8, Z: -32..26)
 buildHospitalBed("OperatingTable_1", CFrame.new(-26, Y_UPPER, -8), true, true)
@@ -3366,13 +3379,15 @@ if not existingStalker then
     stalker.Name = "Stalker"
     stalker.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
     stalker:SetAttribute("AIState", "Patrol")
+    stalker:SetAttribute("AttackSeq", 0)
+    stalker:SetAttribute("BashSeq", 0)
     stalker:SetAttribute("UseAssetAnimations", false)
     stalker.Parent = workspace
 
     local hrp = makePart({
         Name = "HumanoidRootPart",
         Size = Vector3.new(2.4, 2.2, 1.6),
-        CFrame = CFrame.new(34, Y_GROUND + 3.8, 0) * CFrame.Angles(0, math.rad(90), 0),
+        CFrame = CFrame.new(34, Y_GROUND + 4.4, 0) * CFrame.Angles(0, math.rad(90), 0),
         Transparency = 1,
         Anchored = false,
         CanCollide = false,

@@ -22,9 +22,11 @@ RunService.RenderStepped:Connect(function()
         if desc:IsA("BasePart") then
             if isActive and desc.Name ~= "HumanoidRootPart" and camRaised then
                 -- Visível pela câmera (muito mais nítido em visão noturna, translúcido espectral sem NV)
-                desc.LocalTransparencyModifier = if nvOn then 0.20 else 0.45
+                desc.Transparency = if nvOn then 0.20 else 0.45
+                desc.LocalTransparencyModifier = 0
             else
                 -- Sem a câmera na tela (ou inativo): invisível! Jogador vê só a fumaça negra!
+                desc.Transparency = 1
                 desc.LocalTransparencyModifier = 1
             end
         elseif desc:IsA("ParticleEmitter") then
