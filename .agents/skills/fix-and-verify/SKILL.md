@@ -1,20 +1,19 @@
 ---
 name: fix-and-verify
-description: Corrige erros de build/lint/tipos/runtime em scripts Luau e verifica com a toolchain fixada. Use quando algo quebrar ou após editar src/.
+description: "Diagnostica, corrige e verifica erros de Luau ou runtime no Roblox usando checagem local antes do Studio MCP. Não use para criar assets 3D ou planejamento geral."
 ---
 
-# Fix and Verify
+# Fix and Verify (Escada Zero-Desperdício)
 
-1. **Reproduzir**: rode `node scripts/post_edit_check.mjs` e copie o erro exato (arquivo:linha).
-   Para erros de runtime, peça a saída do Output do Studio (via MCP, apenas leitura).
-2. **Localizar**: leia o arquivo afetado inteiro antes de editar. Verifique quem o requer (`grep -rn "require" src`).
-3. **Corrigir o mínimo**: altere só o necessário; mantenha `--!strict`; não silencie o analisador com `any`
-   ou casts `:: any` salvo quando a API do Roblox exigir, e comente o motivo.
-4. **Verificar**, em ordem:
-   - `stylua src` (formatar) e `stylua --check src`
-   - `selene src`
-   - `rojo sourcemap default.project.json -o sourcemap.json`
-   - `luau-lsp analyze --definitions=types/globalTypes.d.luau --sourcemap=sourcemap.json src`
-   - `rojo build default.project.json -o build/game.rbxl`
-5. **Relatar**: liste arquivos alterados, a causa raiz e a saída final dos comandos. Nunca declare sucesso sem
-   ter rodado os comandos.
+Siga esta ordem estrita para economizar tokens:
+
+1. **Reprodução Estática Local**: Execute `node ./scripts/post_edit_check.mjs` no terminal.
+   - Se houver erros de `selene` ou `luau-lsp`, corrija-os primeiro nos arquivos em `src/` antes de tocar no Roblox Studio.
+2. **Inspeção Cirúrgica**: Leia apenas os trechos citados no stack trace ou diagnóstico. Consulte `src/shared/Config.luau` e `src/shared/Remotes.luau` apenas se houver divergência de contrato.
+3. **Correção Mínima**: Aplique `edit_file` pontual mantendo `--!strict` e validação server-side. Reexecute `node ./scripts/post_edit_check.mjs` até sair com código `0`.
+4. **Verificação no Studio (somente se o erro for de runtime/física/visual)**:
+   - Confirme `studio_id` e estado `Edit`.
+   - Rode `start_stop_play` (start), aguarde 3 segundos, leia `get_console_output`.
+   - Se necessário, valide o estado via `execute_luau` em `Server` ou `Client` e faça `screen_capture`.
+   - Sempre finalize com `start_stop_play` (stop).
+5. **Relatório Curto**: Liste causa raiz (1 frase), diff aplicado, saída do check estático e resultado do console no playtest.

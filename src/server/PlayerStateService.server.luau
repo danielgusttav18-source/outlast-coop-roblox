@@ -27,6 +27,7 @@ local spotOccupant: { [Model]: Player? } = {}
 local doorTweens: { [Model]: boolean } = {}
 local doorClosedCFrames: { [Model]: CFrame } = {}
 local lastWhistleAt: { [Player]: number } = {}
+local boundWorldObjects: { [Instance]: boolean } = {}
 
 local function getRootAndHumanoid(player: Player): (BasePart?, Humanoid?)
     local char = player.Character
@@ -76,6 +77,7 @@ local function killPlayerPermanently(player: Player)
     end
 
     syncPlayerAttributes(player, st)
+    net.BatteryUpdated:FireClient(player, st.Battery, false)
     net.PlayerStatusChanged:FireAllClients(player.UserId, "Dead", 0)
     if ServerBus.OnPlayerDied then
         ServerBus.OnPlayerDied(player)
@@ -192,6 +194,7 @@ local function setPlayerDowned(player: Player)
     end
 
     syncPlayerAttributes(player, st)
+    net.BatteryUpdated:FireClient(player, st.Battery, false)
     net.PlayerStatusChanged:FireAllClients(player.UserId, "Downed", st.BleedoutRemaining)
 end
 
@@ -279,13 +282,14 @@ local function enterLocker(player: Player, spot: Model)
 end
 
 local function bindHidingSpot(inst: Instance)
-    if not inst:IsA("Model") then
+    if boundWorldObjects[inst] or not inst:IsA("Model") then
         return
     end
     local prompt = inst:FindFirstChildWhichIsA("ProximityPrompt", true)
     if not prompt then
         return
     end
+    boundWorldObjects[inst] = true
     prompt.Triggered:Connect(function(player: Player)
         enterLocker(player, inst)
     end)
@@ -336,13 +340,14 @@ local function toggleDoor(doorModel: Model, forceOpen: boolean?, actorPlayer: Pl
 end
 
 local function bindDoor(inst: Instance)
-    if not inst:IsA("Model") then
+    if boundWorldObjects[inst] or not inst:IsA("Model") then
         return
     end
     local prompt = inst:FindFirstChildWhichIsA("ProximityPrompt", true)
     if not prompt then
         return
     end
+    boundWorldObjects[inst] = true
     prompt.Triggered:Connect(function(player: Player)
         local st = states[player]
         if not st or st.Status ~= "Alive" or st.HideInfo.IsHidden then

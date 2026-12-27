@@ -1,16 +1,16 @@
 {
-	"hooks": {
-		"PostToolUse": [
-			{
-				"matcher": "write_to_file|replace_file_content|multi_replace_file_content",
-				"hooks": [
-					{
-						"type": "command",
-						"command": "node scripts/post_edit_check.mjs",
-						"timeout": 120
-					}
-				]
-			}
-		]
-	}
+  "luau-static-gate": {
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./scripts/post_edit_check.mjs --hook",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
 }

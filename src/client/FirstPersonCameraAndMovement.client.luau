@@ -199,6 +199,21 @@ net.ToggleDeathState.OnClientEvent:Connect(function(enabled: boolean)
     end
 end)
 
+local function setBodyVisibility(character: Model?, visible: boolean)
+    if not character then
+        return
+    end
+    local targetModifier = if visible then 0 else 1
+    for _, desc in character:GetDescendants() do
+        if desc:IsA("BasePart") and desc.Name ~= "Head" then
+            if desc:FindFirstAncestorOfClass("Accessory") and isAttachedToHead(desc) then
+                continue
+            end
+            desc.LocalTransparencyModifier = targetModifier
+        end
+    end
+end
+
 net.HidingStateChanged.OnClientEvent:Connect(function(hidden: boolean, camCFrame: CFrame?)
     isHidden = hidden
     lockerInputContext.Enabled = hidden
@@ -207,6 +222,7 @@ net.HidingStateChanged.OnClientEvent:Connect(function(hidden: boolean, camCFrame
     lockerPitch = 0
     isSprinting = false
     isLookingBack = false
+    setBodyVisibility(localPlayer.Character, not hidden)
 
     local cam = workspace.CurrentCamera
     if cam then
@@ -215,6 +231,9 @@ net.HidingStateChanged.OnClientEvent:Connect(function(hidden: boolean, camCFrame
 end)
 
 local function setupCharacter(character: Model)
+    isCrouched = false
+    isSprinting = false
+    isLookingBack = false
     local hum = character:WaitForChild("Humanoid") :: Humanoid
     hum:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
     applyVisibleBody(character)
@@ -258,6 +277,12 @@ RunService:BindToRenderStep(
         end
 
         local status = localPlayer:GetAttribute("Status")
+        if status == "Dead" then
+            isSprinting = false
+            isCrouched = false
+            return
+        end
+
         local isDowned = status == "Downed"
         local horizontalSpeed =
             Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z).Magnitude
@@ -266,6 +291,7 @@ RunService:BindToRenderStep(
         if isDowned then
             hum.WalkSpeed = Config.DOWNED_SPEED
             isSprinting = false
+            isCrouched = false
         else
             if isSprinting and isMoving then
                 stamina = math.max(0, stamina - Config.STAMINA_DRAIN_PER_SEC * dt)

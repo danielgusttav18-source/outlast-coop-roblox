@@ -175,6 +175,10 @@ reloadBind.KeyCode = Enum.KeyCode.R
 reloadBind.Parent = reloadAction
 
 nvAction.Pressed:Connect(function()
+    if localPlayer:GetAttribute("Status") ~= "Alive" then
+        applyNightVisionVisuals(false)
+        return
+    end
     local nextState = not nightVisionOn
     if nextState and batteryLevel <= 0.5 then
         return
@@ -183,7 +187,16 @@ nvAction.Pressed:Connect(function()
     net.ToggleNightVision:FireServer(nextState)
 end)
 
+localPlayer:GetAttributeChangedSignal("Status"):Connect(function()
+    if localPlayer:GetAttribute("Status") ~= "Alive" and nightVisionOn then
+        applyNightVisionVisuals(false)
+    end
+end)
+
 reloadAction.Pressed:Connect(function()
+    if localPlayer:GetAttribute("Status") ~= "Alive" then
+        return
+    end
     net.InteractRequest:FireServer("ReloadBattery")
 end)
 

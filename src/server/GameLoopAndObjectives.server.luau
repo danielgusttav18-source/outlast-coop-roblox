@@ -11,10 +11,12 @@ local ServerBus = require(script.Parent.ServerBus)
 local net = Remotes.Get()
 
 local matchPhase: "Waiting" | "Active" | "Escape" | "Victory" | "Defeat" = "Waiting"
+local lastObjectiveMessage = "Aguardando início da incursão..."
 local fusesCollected = 0
 local fusesInstalled = 0
 local playerCarriedFuses: { [Player]: { Instance } } = {}
 local holdStarts: { [ProximityPrompt]: { [Player]: number } } = {}
+local boundInstances: { [Instance]: boolean } = {}
 
 local function getCharacterPosition(player: Player): Vector3?
     local char = player.Character
@@ -126,6 +128,7 @@ local function registerHoldTracking(prompt: ProximityPrompt)
 end
 
 local function broadcastObjectiveState(message: string)
+    lastObjectiveMessage = message
     net.MatchStateChanged:FireAllClients(matchPhase, {
         fusesCollected = fusesCollected,
         fusesInstalled = fusesInstalled,
@@ -135,10 +138,14 @@ local function broadcastObjectiveState(message: string)
 end
 
 local function bindFusePickup(inst: Instance)
+    if boundInstances[inst] then
+        return
+    end
     local prompt = inst:FindFirstChildWhichIsA("ProximityPrompt", true)
     if not prompt then
         return
     end
+    boundInstances[inst] = true
     registerHoldTracking(prompt)
 
     prompt.Triggered:Connect(function(player: Player)
@@ -173,10 +180,14 @@ local function bindFusePickup(inst: Instance)
 end
 
 local function bindBatteryPickup(inst: Instance)
+    if boundInstances[inst] then
+        return
+    end
     local prompt = inst:FindFirstChildWhichIsA("ProximityPrompt", true)
     if not prompt then
         return
     end
+    boundInstances[inst] = true
 
     prompt.Triggered:Connect(function(player: Player)
         if not isValidPromptInteraction(prompt, player, false) then
@@ -209,10 +220,14 @@ local function unlockExitGates()
 end
 
 local function bindGenerator(inst: Instance)
+    if boundInstances[inst] then
+        return
+    end
     local prompt = inst:FindFirstChildWhichIsA("ProximityPrompt", true)
     if not prompt then
         return
     end
+    boundInstances[inst] = true
     prompt.HoldDuration = Config.GENERATOR_HOLD_SECONDS
     registerHoldTracking(prompt)
 
@@ -255,10 +270,14 @@ local function bindGenerator(inst: Instance)
 end
 
 local function bindExitGate(inst: Instance)
+    if boundInstances[inst] then
+        return
+    end
     local prompt = inst:FindFirstChildWhichIsA("ProximityPrompt", true)
     if not prompt then
         return
     end
+    boundInstances[inst] = true
     prompt.Enabled = false
     registerHoldTracking(prompt)
 
@@ -346,6 +365,19 @@ task.spawn(function()
             end
         end
     end
+end)
+
+Players.PlayerAdded:Connect(function(player: Player)
+    task.delay(1.0, function()
+        if player.Parent == Players and matchPhase ~= "Waiting" then
+            net.MatchStateChanged:FireClient(player, matchPhase, {
+                fusesCollected = fusesCollected,
+                fusesInstalled = fusesInstalled,
+                fusesRequired = Config.FUSES_REQUIRED,
+                message = lastObjectiveMessage,
+            })
+        end
+    end)
 end)
 
 initializeMapObjectives()

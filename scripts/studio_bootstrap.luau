@@ -422,7 +422,7 @@ for i, pos in patrolPositions do
     CollectionService:AddTag(node, "PatrolNode")
 end
 
--- 7. Rig Brutamontes do Stalker (estilo Chris Walker — corpo musculoso, cicatrizes, olhos brilhantes e correntes)
+-- 7. Rig Brutamontes do Stalker ("Gordão" estilo Chris Walker — articulado via Motor6D)
 local oldStalker = workspace:FindFirstChild("Stalker")
 if oldStalker then
     oldStalker:Destroy()
@@ -431,12 +431,13 @@ end
 local stalker = Instance.new("Model")
 stalker.Name = "Stalker"
 stalker.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+stalker:SetAttribute("StalkerRigVersion", "BruteV2")
 stalker.Parent = workspace
 
 local hrp = makePart({
     Name = "HumanoidRootPart",
-    Size = Vector3.new(2.6, 3.0, 1.8),
-    CFrame = CFrame.new(30, 5.2, 0),
+    Size = Vector3.new(2.8, 3.0, 2.0),
+    CFrame = CFrame.new(30, 5.4, 0),
     Transparency = 1,
     Anchored = false,
     CanCollide = true,
@@ -444,15 +445,18 @@ local hrp = makePart({
 })
 stalker.PrimaryPart = hrp
 
-local skinColor = Color3.fromRGB(168, 152, 142)
-local scarColor = Color3.fromRGB(95, 32, 32)
-local pantsColor = Color3.fromRGB(42, 44, 46)
-local chainColor = Color3.fromRGB(68, 56, 48)
+local skinPale = Color3.fromRGB(178, 166, 152)
+local skinShadow = Color3.fromRGB(146, 134, 122)
+local scarDark = Color3.fromRGB(102, 38, 34)
+local pantsDark = Color3.fromRGB(36, 40, 42)
+local pantsTrim = Color3.fromRGB(48, 52, 54)
+local ironRust = Color3.fromRGB(64, 52, 44)
+local ironDark = Color3.fromRGB(44, 38, 34)
 
-local function addLimb(
+local function makeRigPart(
     name: string,
     size: Vector3,
-    offset: CFrame,
+    cf: CFrame,
     color: Color3,
     material: Enum.Material?,
     shape: Enum.PartType?
@@ -460,9 +464,9 @@ local function addLimb(
     local p = makePart({
         Name = name,
         Size = size,
-        CFrame = hrp.CFrame * offset,
+        CFrame = cf,
         Color = color,
-        Material = material or Enum.Material.SmoothPlastic,
+        Material = material or Enum.Material.Concrete,
         Anchored = false,
         CanCollide = false,
         Parent = stalker,
@@ -471,141 +475,416 @@ local function addLimb(
         p.Shape = shape
     end
     p.Massless = true
-    local weld = Instance.new("WeldConstraint")
-    weld.Part0 = hrp
-    weld.Part1 = p
-    weld.Parent = p
     return p
 end
 
--- Tronco largo, corcunda e abdômen musculoso
-addLimb("UpperTorso", Vector3.new(3.4, 2.2, 2.0), CFrame.new(0, 0.7, -0.1), skinColor, Enum.Material.Sand)
-addLimb("LowerTorso", Vector3.new(2.8, 1.2, 1.7), CFrame.new(0, -0.75, 0), skinColor, Enum.Material.Sand)
-addLimb(
-    "Traps",
-    Vector3.new(2.8, 0.9, 1.8),
-    CFrame.new(0, 1.9, 0.15) * CFrame.Angles(math.rad(15), 0, 0),
-    skinColor,
-    Enum.Material.Sand
+local function weldDetail(
+    parentPart: BasePart,
+    name: string,
+    size: Vector3,
+    offset: CFrame,
+    color: Color3,
+    material: Enum.Material?,
+    shape: Enum.PartType?
+): Part
+    local p = makeRigPart(name, size, parentPart.CFrame * offset, color, material, shape)
+    local w = Instance.new("WeldConstraint")
+    w.Part0 = parentPart
+    w.Part1 = p
+    w.Parent = p
+    return p
+end
+
+local function createMotor(name: string, part0: BasePart, part1: BasePart, c0: CFrame, c1: CFrame): Motor6D
+    part1.CFrame = part0.CFrame * c0 * c1:Inverse()
+    local m = Instance.new("Motor6D")
+    m.Name = name
+    m.Part0 = part0
+    m.Part1 = part1
+    m.C0 = c0
+    m.C1 = c1
+    m.Parent = part0
+    return m
+end
+
+-- === QUADRIL / PELVE (calça rasgada + cinto) ===
+local lowerTorso = makeRigPart(
+    "LowerTorso",
+    Vector3.new(3.1, 1.3, 2.05),
+    hrp.CFrame * CFrame.new(0, -1.0, 0),
+    pantsDark,
+    Enum.Material.Fabric
 )
--- Cicatrizes no peito
-addLimb(
+createMotor("RootJoint", hrp, lowerTorso, CFrame.new(0, -1.0, 0), CFrame.new(0, 0, 0))
+-- Cinto e cós da calça
+weldDetail(
+    lowerTorso,
+    "Belt",
+    Vector3.new(3.22, 0.28, 2.16),
+    CFrame.new(0, 0.50, 0),
+    ironDark,
+    Enum.Material.Leather
+)
+weldDetail(
+    lowerTorso,
+    "BeltBuckle",
+    Vector3.new(0.55, 0.34, 0.14),
+    CFrame.new(0, 0.50, -1.08),
+    ironRust,
+    Enum.Material.CorrodedMetal
+)
+
+-- === TRONCO LARGO, BARRIGA FORTE, PEITORAL E CORCUNDA ===
+local upperTorso = makeRigPart(
+    "UpperTorso",
+    Vector3.new(3.7, 2.4, 2.25),
+    lowerTorso.CFrame * CFrame.new(0, 1.7, -0.08),
+    skinPale,
+    Enum.Material.Concrete
+)
+createMotor("Waist", lowerTorso, upperTorso, CFrame.new(0, 0.6, 0), CFrame.new(0, -1.1, 0.08))
+
+-- Peitorais esculpidos + abdômen largo + trapézio/corcunda enorme
+weldDetail(upperTorso, "PecLeft", Vector3.new(1.55, 1.05, 0.45), CFrame.new(-0.88, 0.48, -1.05), skinPale)
+weldDetail(upperTorso, "PecRight", Vector3.new(1.55, 1.05, 0.45), CFrame.new(0.88, 0.48, -1.05), skinPale)
+weldDetail(upperTorso, "BellyUpper", Vector3.new(2.75, 0.72, 0.48), CFrame.new(0, -0.35, -1.02), skinPale)
+weldDetail(upperTorso, "BellyLower", Vector3.new(2.85, 0.68, 0.52), CFrame.new(0, -0.95, -0.98), skinShadow)
+weldDetail(
+    upperTorso,
+    "TrapsHunch",
+    Vector3.new(3.25, 1.12, 2.05),
+    CFrame.new(0, 1.38, 0.22) * CFrame.Angles(math.rad(16), 0, 0),
+    skinPale
+)
+weldDetail(upperTorso, "SpineRidge", Vector3.new(0.6, 1.9, 0.38), CFrame.new(0, 0.2, 1.12), skinShadow)
+
+-- Cicatrizes profundas no peito, abdômen e ombro
+weldDetail(
+    upperTorso,
     "ScarChest1",
-    Vector3.new(1.5, 0.12, 0.08),
-    CFrame.new(-0.4, 0.9, -1.02) * CFrame.Angles(0, 0, math.rad(-25)),
-    scarColor
+    Vector3.new(1.65, 0.11, 0.09),
+    CFrame.new(-0.72, 0.65, -1.28) * CFrame.Angles(0, 0, math.rad(-28)),
+    scarDark,
+    Enum.Material.SmoothPlastic
 )
-addLimb(
+weldDetail(
+    upperTorso,
     "ScarChest2",
-    Vector3.new(1.2, 0.1, 0.08),
-    CFrame.new(0.55, 0.55, -1.02) * CFrame.Angles(0, 0, math.rad(30)),
-    scarColor
+    Vector3.new(1.35, 0.10, 0.09),
+    CFrame.new(0.85, 0.35, -1.28) * CFrame.Angles(0, 0, math.rad(34)),
+    scarDark,
+    Enum.Material.SmoothPlastic
+)
+weldDetail(
+    upperTorso,
+    "ScarChest3",
+    Vector3.new(0.95, 0.09, 0.09),
+    CFrame.new(-0.25, -0.35, -1.27) * CFrame.Angles(0, 0, math.rad(18)),
+    scarDark,
+    Enum.Material.SmoothPlastic
+)
+weldDetail(
+    upperTorso,
+    "ScarTrap",
+    Vector3.new(1.1, 0.09, 0.09),
+    CFrame.new(0.9, 1.4, -0.82) * CFrame.Angles(0, 0, math.rad(-40)),
+    scarDark,
+    Enum.Material.SmoothPlastic
 )
 
--- Cabeça, rosto tenso, olhos pálidos brilhantes e boca
-local head =
-    addLimb("Head", Vector3.new(1.55, 1.65, 1.55), CFrame.new(0, 2.65, -0.25), skinColor, Enum.Material.Sand)
-addLimb("Brow", Vector3.new(1.45, 0.28, 0.35), CFrame.new(0, 2.95, -0.95), skinColor, Enum.Material.Sand)
-addLimb(
+-- === CABEÇA ESCULPIDA (SOBRANCELHA CARREGADA, OLHOS BRILHANTES E BOCA COM DENTES) ===
+local head = makeRigPart(
+    "Head",
+    Vector3.new(1.68, 1.74, 1.68),
+    upperTorso.CFrame * CFrame.new(0, 2.1, -0.32),
+    skinPale,
+    Enum.Material.Concrete
+)
+createMotor("Neck", upperTorso, head, CFrame.new(0, 1.32, -0.22), CFrame.new(0, -0.78, 0.1))
+
+-- Crânio, maxilar largo, sobrancelha furiosa, cavidades oculares escuras e olhos Neon
+weldDetail(
+    head,
+    "BrowRidge",
+    Vector3.new(1.62, 0.32, 0.42),
+    CFrame.new(0, 0.34, -0.78) * CFrame.Angles(math.rad(10), 0, 0),
+    skinShadow
+)
+weldDetail(head, "JawHeavy", Vector3.new(1.48, 0.56, 1.42), CFrame.new(0, -0.56, -0.14), skinPale)
+weldDetail(head, "CheekLeft", Vector3.new(0.45, 0.42, 0.36), CFrame.new(-0.56, -0.05, -0.74), skinPale)
+weldDetail(head, "CheekRight", Vector3.new(0.45, 0.42, 0.36), CFrame.new(0.56, -0.05, -0.74), skinPale)
+weldDetail(head, "NoseBridge", Vector3.new(0.28, 0.38, 0.34), CFrame.new(0, 0.06, -0.84), skinShadow)
+
+weldDetail(
+    head,
+    "EyeSocketL",
+    Vector3.new(0.42, 0.26, 0.18),
+    CFrame.new(-0.36, 0.16, -0.80),
+    Color3.fromRGB(22, 18, 18),
+    Enum.Material.SmoothPlastic
+)
+weldDetail(
+    head,
+    "EyeSocketR",
+    Vector3.new(0.42, 0.26, 0.18),
+    CFrame.new(0.36, 0.16, -0.80),
+    Color3.fromRGB(22, 18, 18),
+    Enum.Material.SmoothPlastic
+)
+local eyeL = weldDetail(
+    head,
     "EyeLeft",
-    Vector3.new(0.24, 0.16, 0.12),
-    CFrame.new(-0.34, 2.74, -1.02),
-    Color3.fromRGB(225, 240, 230),
+    Vector3.new(0.20, 0.13, 0.10),
+    CFrame.new(-0.36, 0.16, -0.88),
+    Color3.fromRGB(235, 248, 240),
     Enum.Material.Neon
 )
-addLimb(
+weldDetail(
+    head,
     "EyeRight",
-    Vector3.new(0.24, 0.16, 0.12),
-    CFrame.new(0.34, 2.74, -1.02),
-    Color3.fromRGB(225, 240, 230),
+    Vector3.new(0.20, 0.13, 0.10),
+    CFrame.new(0.36, 0.16, -0.88),
+    Color3.fromRGB(235, 248, 240),
     Enum.Material.Neon
 )
-addLimb("MouthCavity", Vector3.new(0.75, 0.32, 0.15), CFrame.new(0, 2.22, -0.98), Color3.fromRGB(35, 14, 14))
-addLimb("Teeth", Vector3.new(0.62, 0.12, 0.16), CFrame.new(0, 2.28, -1.0), Color3.fromRGB(205, 195, 175))
-head.CanCollide = false
 
--- Braços enormes, punhos fechados e algemas + correntes enferrujadas
+-- Brilho sutil nos olhos para destacar na escuridão sem estourar o orçamento de sombras
+local eyeGlow = Instance.new("PointLight")
+eyeGlow.Name = "EyeEerieGlow"
+eyeGlow.Color = Color3.fromRGB(200, 230, 210)
+eyeGlow.Brightness = 0.45
+eyeGlow.Range = 5.5
+eyeGlow.Shadows = false
+eyeGlow.Parent = eyeL
+
+-- Boca aberta rosnando com arcadas de dentes
+weldDetail(
+    head,
+    "MouthCavity",
+    Vector3.new(0.84, 0.38, 0.22),
+    CFrame.new(0, -0.38, -0.80),
+    Color3.fromRGB(32, 10, 10),
+    Enum.Material.SmoothPlastic
+)
+weldDetail(
+    head,
+    "TeethUpper",
+    Vector3.new(0.70, 0.12, 0.16),
+    CFrame.new(0, -0.26, -0.84),
+    Color3.fromRGB(215, 206, 184),
+    Enum.Material.SmoothPlastic
+)
+weldDetail(
+    head,
+    "TeethLower",
+    Vector3.new(0.66, 0.10, 0.16),
+    CFrame.new(0, -0.49, -0.84),
+    Color3.fromRGB(205, 195, 172),
+    Enum.Material.SmoothPlastic
+)
+-- Cicatrizes faciais (testa e bochechas, marca registrada do Chris Walker)
+weldDetail(
+    head,
+    "ScarForeheadL",
+    Vector3.new(0.08, 0.52, 0.08),
+    CFrame.new(-0.34, 0.56, -0.83) * CFrame.Angles(0, 0, math.rad(-14)),
+    scarDark,
+    Enum.Material.SmoothPlastic
+)
+weldDetail(
+    head,
+    "ScarForeheadR",
+    Vector3.new(0.08, 0.46, 0.08),
+    CFrame.new(0.38, 0.54, -0.83) * CFrame.Angles(0, 0, math.rad(16)),
+    scarDark,
+    Enum.Material.SmoothPlastic
+)
+weldDetail(
+    head,
+    "ScarCheekL",
+    Vector3.new(0.45, 0.08, 0.08),
+    CFrame.new(-0.56, -0.28, -0.83) * CFrame.Angles(0, 0, math.rad(25)),
+    scarDark,
+    Enum.Material.SmoothPlastic
+)
+weldDetail(
+    head,
+    "ScarCheekR",
+    Vector3.new(0.45, 0.08, 0.08),
+    CFrame.new(0.56, -0.28, -0.83) * CFrame.Angles(0, 0, math.rad(-25)),
+    scarDark,
+    Enum.Material.SmoothPlastic
+)
+
+-- === BRAÇOS ENORMES ARTICULADOS + PUNHOS COM DEDOS + ALGEMAS E CORRENTES PENDURADAS ===
 for _, side in { -1, 1 } do
     local tag = if side == -1 then "Left" else "Right"
-    addLimb(
-        tag .. "Shoulder",
-        Vector3.new(1.35, 1.35, 1.35),
-        CFrame.new(side * 2.25, 1.25, -0.05),
-        skinColor,
-        Enum.Material.Sand
-    )
-    addLimb(
+
+    local upperArm = makeRigPart(
         tag .. "UpperArm",
-        Vector3.new(1.15, 1.7, 1.15),
-        CFrame.new(side * 2.35, 0.05, -0.15) * CFrame.Angles(math.rad(-10), 0, math.rad(side * 6)),
-        skinColor,
-        Enum.Material.Sand
+        Vector3.new(1.48, 2.05, 1.48),
+        upperTorso.CFrame * CFrame.new(side * 2.55, 0.35, -0.05),
+        skinPale,
+        Enum.Material.Concrete
     )
-    addLimb(
-        tag .. "Forearm",
-        Vector3.new(1.05, 1.6, 1.05),
-        CFrame.new(side * 2.45, -1.3, -0.45) * CFrame.Angles(math.rad(-22), 0, 0),
-        skinColor,
-        Enum.Material.Sand
+    createMotor(
+        tag .. "Shoulder",
+        upperTorso,
+        upperArm,
+        CFrame.new(side * 2.45, 0.85, -0.05) * CFrame.Angles(math.rad(-8), 0, math.rad(side * 8)),
+        CFrame.new(0, 0.72, 0)
     )
-    addLimb(
-        tag .. "Fist",
-        Vector3.new(1.1, 0.95, 1.1),
-        CFrame.new(side * 2.45, -2.35, -0.7),
-        skinColor,
-        Enum.Material.Sand
+    -- Deltoide gigante e cicatriz no braço
+    weldDetail(
+        upperArm,
+        tag .. "Deltoid",
+        Vector3.new(1.75, 1.42, 1.68),
+        CFrame.new(side * 0.12, 0.55, 0),
+        skinPale
+    )
+    weldDetail(
+        upperArm,
+        tag .. "ArmScar",
+        Vector3.new(0.10, 0.85, 0.10),
+        CFrame.new(side * 0.72, -0.1, -0.45) * CFrame.Angles(0, 0, math.rad(side * 22)),
+        scarDark,
+        Enum.Material.SmoothPlastic
     )
 
-    -- Algema no pulso + elos de corrente pendurados
-    addLimb(
-        tag .. "Shackle",
-        Vector3.new(1.22, 0.38, 1.22),
-        CFrame.new(side * 2.45, -1.85, -0.6),
-        chainColor,
+    local lowerArm = makeRigPart(
+        tag .. "LowerArm",
+        Vector3.new(1.32, 1.85, 1.32),
+        upperArm.CFrame * CFrame.new(0, -1.75, -0.15),
+        skinPale,
+        Enum.Material.Concrete
+    )
+    createMotor(
+        tag .. "Elbow",
+        upperArm,
+        lowerArm,
+        CFrame.new(0, -0.95, 0) * CFrame.Angles(math.rad(18), 0, 0),
+        CFrame.new(0, 0.85, 0)
+    )
+
+    -- Mão enorme com dedos curvados em garra/punho
+    local hand = weldDetail(
+        lowerArm,
+        tag .. "Hand",
+        Vector3.new(1.22, 0.92, 1.24),
+        CFrame.new(0, -1.25, -0.12),
+        skinPale
+    )
+    weldDetail(
+        hand,
+        tag .. "Thumb",
+        Vector3.new(0.38, 0.62, 0.44),
+        CFrame.new(-side * 0.55, -0.15, -0.42) * CFrame.Angles(math.rad(28), 0, math.rad(-side * 24)),
+        skinShadow
+    )
+    for fingerIdx = 1, 3 do
+        local fOffset = (fingerIdx - 2) * 0.34
+        weldDetail(
+            hand,
+            tag .. "Finger_" .. tostring(fingerIdx),
+            Vector3.new(0.28, 0.64, 0.42),
+            CFrame.new(fOffset, -0.58, -0.22) * CFrame.Angles(math.rad(-25), 0, 0),
+            skinShadow
+        )
+    end
+
+    -- Algema grossa dupla no pulso + corrente articulada balançando
+    weldDetail(
+        lowerArm,
+        tag .. "ShackleMain",
+        Vector3.new(1.52, 0.44, 1.52),
+        CFrame.new(0, -0.58, 0),
+        ironRust,
         Enum.Material.CorrodedMetal
     )
-    for linkIdx = 1, 4 do
-        addLimb(
-            tag .. "Chain_" .. tostring(linkIdx),
-            Vector3.new(0.24, 0.48, 0.18),
-            CFrame.new(side * (2.65 + linkIdx * 0.08), -2.1 - linkIdx * 0.38, -0.55 + linkIdx * 0.06)
-                * CFrame.Angles(0, math.rad(if linkIdx % 2 == 0 then 90 else 0), 0),
-            chainColor,
+    weldDetail(
+        lowerArm,
+        tag .. "ShackleRing",
+        Vector3.new(1.58, 0.22, 1.58),
+        CFrame.new(0, -0.28, 0),
+        ironDark,
+        Enum.Material.CorrodedMetal
+    )
+
+    local chainRoot = makeRigPart(
+        tag .. "ChainRoot",
+        Vector3.new(0.32, 0.52, 0.22),
+        lowerArm.CFrame * CFrame.new(side * 0.78, -0.82, 0.1),
+        ironRust,
+        Enum.Material.CorrodedMetal
+    )
+    createMotor(
+        tag .. "ChainJoint",
+        lowerArm,
+        chainRoot,
+        CFrame.new(side * 0.78, -0.58, 0.05),
+        CFrame.new(0, 0.26, 0)
+    )
+    for linkIdx = 1, 6 do
+        local yDrop = -linkIdx * 0.42
+        local curveBack = linkIdx * 0.14
+        local curveOut = side * (0.08 * linkIdx)
+        weldDetail(
+            chainRoot,
+            tag .. "ChainLink_" .. tostring(linkIdx),
+            Vector3.new(0.30, 0.54, 0.20),
+            CFrame.new(curveOut, yDrop, curveBack)
+                * CFrame.Angles(math.rad(12), math.rad(if linkIdx % 2 == 0 then 90 else 0), 0),
+            if linkIdx % 2 == 0 then ironRust else ironDark,
             Enum.Material.CorrodedMetal
         )
     end
 end
 
--- Pernas com calça rasgada de manicômio e pés pesados
-addLimb("Pelvis", Vector3.new(2.9, 0.85, 1.85), CFrame.new(0, -1.55, 0), pantsColor, Enum.Material.Fabric)
+-- === PERNAS ARTICULADAS COM CALÇA RASGADA, JOELHOS EXPOSTOS E PÉS PESADOS ===
 for _, side in { -1, 1 } do
     local tag = if side == -1 then "Left" else "Right"
-    addLimb(
+
+    local upperLeg = makeRigPart(
         tag .. "UpperLeg",
-        Vector3.new(1.25, 1.6, 1.3),
-        CFrame.new(side * 0.82, -2.55, 0),
-        pantsColor,
+        Vector3.new(1.42, 1.6, 1.48),
+        lowerTorso.CFrame * CFrame.new(side * 0.92, -1.22, 0),
+        pantsDark,
         Enum.Material.Fabric
     )
-    addLimb(
+    createMotor(tag .. "Hip", lowerTorso, upperLeg, CFrame.new(side * 0.92, -0.5, 0), CFrame.new(0, 0.72, 0))
+    -- Rasgo expondo pele/joelho pálido
+    weldDetail(
+        upperLeg,
+        tag .. "KneeExposed",
+        Vector3.new(0.95, 0.62, 0.45),
+        CFrame.new(0, -0.72, -0.58),
+        skinShadow
+    )
+
+    local lowerLeg = makeRigPart(
         tag .. "LowerLeg",
-        Vector3.new(1.1, 1.3, 1.15),
-        CFrame.new(side * 0.82, -3.75, 0.05),
-        pantsColor,
+        Vector3.new(1.32, 1.45, 1.36),
+        upperLeg.CFrame * CFrame.new(0, -1.44, 0.05),
+        pantsDark,
         Enum.Material.Fabric
     )
-    addLimb(
-        tag .. "Foot",
-        Vector3.new(1.15, 0.5, 1.55),
-        CFrame.new(side * 0.82, -4.45, -0.15),
-        skinColor,
-        Enum.Material.Sand
+    createMotor(tag .. "Knee", upperLeg, lowerLeg, CFrame.new(0, -0.78, 0), CFrame.new(0, 0.66, -0.04))
+    -- Barra rasgada da calça + tornozelo e pé descalço robusto
+    weldDetail(
+        lowerLeg,
+        tag .. "PantCuff",
+        Vector3.new(1.42, 0.30, 1.46),
+        CFrame.new(0, -0.46, 0),
+        pantsTrim,
+        Enum.Material.Fabric
     )
+    weldDetail(lowerLeg, tag .. "Ankle", Vector3.new(1.02, 0.38, 1.04), CFrame.new(0, -0.74, 0), skinShadow)
+    weldDetail(lowerLeg, tag .. "Foot", Vector3.new(1.26, 0.52, 1.76), CFrame.new(0, -0.98, -0.24), skinPale)
 end
 
 local hum = Instance.new("Humanoid")
 hum.WalkSpeed = 9.5
-hum.HipHeight = 3.2
+hum.HipHeight = 3.4
 hum.RequiresNeck = false
 hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 hum.MaxHealth = 99999
@@ -617,5 +896,5 @@ if recording then
 end
 
 print(
-    "[Bootstrap] Mapa graybox Outlast criado! Confira no painel Properties: Lighting.LightingStyle = Realistic, Lighting.PrioritizeLightingQuality = true, Workspace.StreamingEnabled = true e VoiceChatService.UseAudioApi = Enabled."
+    "[Bootstrap] Mapa graybox Outlast + Stalker Brutamontes articulado criado! Confira no painel Properties: Lighting.LightingStyle = Realistic, Lighting.PrioritizeLightingQuality = true, Workspace.StreamingEnabled = true e VoiceChatService.UseAudioApi = Enabled."
 )

@@ -1,15 +1,13 @@
 ---
-trigger: always_on
-description: Proteções ao usar o MCP do Roblox Studio
+trigger: model_decision
+description: "Use antes de chamar qualquer ferramenta do servidor MCP do Roblox Studio (execute_luau, playtest, search_game_tree)."
 ---
 
-# Guarda do MCP do Studio
+# Protocolo Econômico do Roblox Studio MCP
 
-- O código-fonte vive em `src/` e é sincronizado pelo Rojo. **Nunca** edite scripts diretamente no Studio via MCP:
-  as mudanças seriam sobrescritas pelo `rojo serve`. Edite os arquivos `.luau` no repositório.
-- Use o MCP do Studio apenas para: inspecionar a hierarquia, ler a saída (Output), rodar playtests e criar
-  assets de mapa (Parts, modelos, `Workspace.Objectives`, `Workspace.StalkerSpawn`, `Workspace.Exit`).
-- Proibido via MCP sem confirmação explícita do usuário: apagar instâncias em massa, publicar o place,
-  alterar configurações do jogo (Game Settings), executar código que faça requisições HTTP.
-- Antes de rodar `scripts/studio_bootstrap.luau` no Studio, confirme que o place aberto é o de desenvolvimento.
-- Após qualquer ação via MCP, relate exatamente o que foi alterado.
+1. Comece com `list_roblox_studios` e passe explicitamente o `studio_id` em toda chamada.
+2. Cheque `get_studio_state` antes de editar ou iniciar playtest. Nunca pare um playtest que você não iniciou.
+3. Limite sempre o escopo de `search_game_tree` (caminho + profundidade máxima 2 ou 3) para não despejar milhares de instâncias no contexto.
+4. Ao mutar o lugar com `execute_luau` (`datamodel_type = "Edit"`), agrupe mudanças em um único script envolvido por `ChangeHistoryService:TryBeginRecording` e `FinishRecording`.
+5. Loteie múltiplas asserções em um único ciclo de playtest: `start_stop_play` (start) -> aguardar -> `get_console_output` -> `execute_luau` (`Server`/`Client`) -> `screen_capture` (apenas se precisar checar visual) -> `start_stop_play` (stop).
+6. Sempre encerre o playtest antes de responder. Se o MCP cair (problema conhecido de desconexão a cada 5–15 min), informe o usuário para alternar o botão do servidor MCP no Studio em vez de repetir a mesma chamada em loop.
