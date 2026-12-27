@@ -26,6 +26,7 @@ local states: { [Player]: PlayerState } = {}
 local spotOccupant: { [Model]: Player? } = {}
 local doorTweens: { [Model]: boolean } = {}
 local doorClosedCFrames: { [Model]: CFrame } = {}
+local lastWhistleAt: { [Player]: number } = {}
 
 local function getRootAndHumanoid(player: Player): (BasePart?, Humanoid?)
     local char = player.Character
@@ -76,6 +77,9 @@ local function killPlayerPermanently(player: Player)
 
     syncPlayerAttributes(player, st)
     net.PlayerStatusChanged:FireAllClients(player.UserId, "Dead", 0)
+    if ServerBus.OnPlayerDied then
+        ServerBus.OnPlayerDied(player)
+    end
     if ServerBus.UpdateVoiceIsolation then
         ServerBus.UpdateVoiceIsolation()
     end
@@ -476,6 +480,11 @@ net.InteractRequest.OnServerEvent:Connect(function(player: Player, action: unkno
         end
     elseif action == "DistractionWhistle" then
         if st.Status == "Alive" then
+            local now = os.clock()
+            if (now - (lastWhistleAt[player] or 0)) < 2.5 then
+                return
+            end
+            lastWhistleAt[player] = now
             local root = getRootAndHumanoid(player)
             if root then
                 ServerBus.EmitNoise(root.Position, Config.NOISE_RADIUS.Distraction, "Distraction", player)
@@ -536,8 +545,14 @@ end
 Players.PlayerRemoving:Connect(function(player: Player)
     local st = states[player]
     if st and st.HideInfo.SpotModel then
-        spotOccupant[st.HideInfo.SpotModel] = nil
+        local spot = st.HideInfo.SpotModel
+        spotOccupant[spot] = nil
+        local prompt = spot:FindFirstChildWhichIsA("ProximityPrompt", true)
+        if prompt then
+            prompt.Enabled = true
+        end
     end
+    lastWhistleAt[player] = nil
     states[player] = nil
 end)
 

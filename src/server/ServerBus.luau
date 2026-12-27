@@ -32,6 +32,7 @@ local ServerBus = {
     OpenDoorByAI = nil :: ((doorModel: Model) -> ())?,
     UpdateVoiceIsolation = nil :: (() -> ())?,
     GetAliveAndActivePlayers = nil :: (() -> { Player })?,
+    OnPlayerDied = nil :: ((player: Player) -> ())?,
 }
 
 function ServerBus.OnNoise(listener: NoiseListener)

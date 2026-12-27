@@ -436,7 +436,7 @@ stalker.Parent = workspace
 local hrp = makePart({
     Name = "HumanoidRootPart",
     Size = Vector3.new(2.6, 3.0, 1.8),
-    CFrame = CFrame.new(30, 4.4, 0),
+    CFrame = CFrame.new(30, 5.2, 0),
     Transparency = 1,
     Anchored = false,
     CanCollide = true,
@@ -606,6 +606,8 @@ end
 local hum = Instance.new("Humanoid")
 hum.WalkSpeed = 9.5
 hum.HipHeight = 3.2
+hum.RequiresNeck = false
+hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 hum.MaxHealth = 99999
 hum.Health = 99999
 hum.Parent = stalker

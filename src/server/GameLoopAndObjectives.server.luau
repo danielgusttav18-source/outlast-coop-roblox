@@ -305,8 +305,8 @@ ServerBus.OnMatchStart(function()
     )
 end)
 
--- Se um jogador sair carregando fusíveis, devolve-os ao mapa para evitar softlock
-Players.PlayerRemoving:Connect(function(player: Player)
+-- Se um jogador morrer ou sair carregando fusíveis, devolve-os ao mapa para evitar softlock
+local function returnCarriedFuses(player: Player, reasonText: string)
     local bag = playerCarriedFuses[player]
     if bag and #bag > 0 then
         for _, fuseInst in bag do
@@ -319,9 +319,18 @@ Players.PlayerRemoving:Connect(function(player: Player)
             end
         end
         fusesCollected = math.max(fusesInstalled, fusesCollected - #bag)
-        broadcastObjectiveState("Um jogador desconectou: os fusíveis que ele carregava voltaram ao mapa.")
+        player:SetAttribute("CarriedFuses", 0)
+        broadcastObjectiveState(reasonText)
     end
     playerCarriedFuses[player] = nil
+end
+
+ServerBus.OnPlayerDied = function(player: Player)
+    returnCarriedFuses(player, player.DisplayName .. " morreu: os fusíveis que carregava voltaram ao mapa.")
+end
+
+Players.PlayerRemoving:Connect(function(player: Player)
+    returnCarriedFuses(player, "Um jogador desconectou: os fusíveis que ele carregava voltaram ao mapa.")
 end)
 
 task.spawn(function()

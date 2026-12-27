@@ -33,7 +33,7 @@ local patrolIndex = 1
 
 local activePath = PathfindingService:CreatePath({
     AgentRadius = 2.2,
-    AgentHeight = 6.0,
+    AgentHeight = 8.0,
     AgentCanJump = false,
     AgentCanClimb = false,
     WaypointSpacing = 4,
@@ -349,16 +349,24 @@ task.spawn(function()
 
             local dist = (goalPos - stalkerRoot.Position).Magnitude
             if dist <= 6.5 then
-                if ServerBus.ForceExitLocker then
-                    ServerBus.ForceExitLocker(targetPlayer, true)
+                local currentHide = if ServerBus.GetHideInfo then ServerBus.GetHideInfo(targetPlayer) else nil
+                if currentHide and currentHide.IsHidden and currentHide.SpotModel == targetLocker then
+                    if ServerBus.ForceExitLocker then
+                        ServerBus.ForceExitLocker(targetPlayer, true)
+                    end
+                    if ServerBus.DamagePlayer then
+                        ServerBus.DamagePlayer(targetPlayer, Config.STALKER.AttackDamage, "LockerAmbush")
+                    end
+                    lastAttackTime = now
+                    targetLocker = nil
+                    currentState = "Chase"
+                    lastSightTime = now
+                else
+                    targetLocker = nil
+                    targetPlayer = nil
+                    currentState = "Patrol"
+                    lastPathCompute = 0
                 end
-                if ServerBus.DamagePlayer then
-                    ServerBus.DamagePlayer(targetPlayer, Config.STALKER.AttackDamage, "LockerAmbush")
-                end
-                lastAttackTime = now
-                targetLocker = nil
-                currentState = "Chase"
-                lastSightTime = now
             elseif (now - lastPathCompute) >= Config.STALKER.PathRecomputeInterval then
                 computePathTo(goalPos)
             end
@@ -388,6 +396,11 @@ task.spawn(function()
                     computePathTo(goal)
                 end
             end
+        end
+
+        local nearbyDoor = findNearestDoor(stalkerRoot.Position, 6.5)
+        if nearbyDoor and nearbyDoor:GetAttribute("DoorOpen") ~= true and ServerBus.OpenDoorByAI then
+            ServerBus.OpenDoorByAI(nearbyDoor)
         end
 
         if not usedDirectChase then
