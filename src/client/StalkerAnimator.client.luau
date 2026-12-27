@@ -58,6 +58,12 @@ local function resolveStalker(): StalkerMotors?
         return nil
     end
 
+    if found:GetAttribute("UseAssetAnimations") == true then
+        cachedModel = found
+        motors = nil
+        return nil
+    end
+
     local rigVer = found:GetAttribute("StalkerRigVersion")
     if rigVer ~= "BruteV2" and rigVer ~= "BruteV3" and rigVer ~= "BruteV4" then
         cachedModel = found

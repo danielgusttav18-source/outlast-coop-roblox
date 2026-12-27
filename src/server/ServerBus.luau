@@ -1,5 +1,8 @@
 --!strict
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+
 export type NoiseEvent = {
     Position: Vector3,
     Radius: number,
@@ -74,6 +77,20 @@ end
 function ServerBus.FirePowerRestored()
     for _, listener in powerRestoredListeners do
         task.spawn(listener)
+    end
+end
+
+function ServerBus.BroadcastAudioCue(
+    cueName: string,
+    worldPosition: Vector3?,
+    targetPlayer: Player?,
+    extra: any?
+)
+    local net = Remotes.Get()
+    if targetPlayer then
+        net.AudioCue:FireClient(targetPlayer, cueName, worldPosition, extra)
+    else
+        net.AudioCue:FireAllClients(cueName, worldPosition, extra)
     end
 end
 

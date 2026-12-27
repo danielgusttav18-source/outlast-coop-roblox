@@ -16,6 +16,7 @@ export type RemoteMap = {
     SafePromptOpened: RemoteEvent,
     SafeUnlockRequest: RemoteEvent,
     WalriderStateChanged: RemoteEvent,
+    AudioCue: RemoteEvent,
 
     -- Alta frequência / Telemetria (UnreliableRemoteEvent)
     NoiseTelemetry: UnreliableRemoteEvent,
@@ -88,6 +89,7 @@ function Remotes.Get(): RemoteMap
         SafePromptOpened = ensureReliable(folder, "SafePromptOpened"),
         SafeUnlockRequest = ensureReliable(folder, "SafeUnlockRequest"),
         WalriderStateChanged = ensureReliable(folder, "WalriderStateChanged"),
+        AudioCue = ensureReliable(folder, "AudioCue"),
         NoiseTelemetry = ensureUnreliable(folder, "NoiseTelemetry"),
         StalkerProximity = ensureUnreliable(folder, "StalkerProximity"),
     }

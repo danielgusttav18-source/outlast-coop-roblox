@@ -5,6 +5,7 @@ local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local AssetCatalog = require(ReplicatedStorage.Shared.AssetCatalog)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ServerBus = require(script.Parent.ServerBus)
@@ -28,6 +29,9 @@ local lastCalloutTime = 0
 local investigateExpireTime = 0
 local isPossessed = false
 
+local loadedTracks: { [string]: AnimationTrack } = {}
+local currentLocoTrack: AnimationTrack? = nil
+
 local waypoints: { PathWaypoint } = {}
 local waypointIndex = 1
 local lastPathCompute = 0
@@ -50,6 +54,100 @@ local activePath = PathfindingService:CreatePath({
     },
 })
 
+local function resolveAnimId(model: Model, attrName: string, catalogValue: string): string
+    local attr = model:GetAttribute(attrName)
+    if typeof(attr) == "string" then
+        local normAttr = AssetCatalog.NormalizeId(attr)
+        if normAttr ~= "" then
+            return normAttr
+        end
+    end
+    return AssetCatalog.NormalizeId(catalogValue)
+end
+
+local function loadOptionalAssetAnimations(model: Model, hum: Humanoid)
+    table.clear(loadedTracks)
+    currentLocoTrack = nil
+    local catalogAnims = AssetCatalog.Animations.Stalker
+    local mapping: { [string]: string } = {
+        Idle = resolveAnimId(model, "AnimIdle", catalogAnims.Idle),
+        Walk = resolveAnimId(model, "AnimWalk", catalogAnims.Walk),
+        Chase = resolveAnimId(model, "AnimChase", catalogAnims.Chase),
+        Attack = resolveAnimId(model, "AnimAttack", catalogAnims.Attack),
+        DoorBash = resolveAnimId(model, "AnimDoorBash", catalogAnims.DoorBash),
+    }
+
+    local hasAny = false
+    for _, id in mapping do
+        if id ~= "" then
+            hasAny = true
+            break
+        end
+    end
+    if not hasAny and model:GetAttribute("UseAssetAnimations") ~= true then
+        return
+    end
+
+    local animator = hum:FindFirstChildOfClass("Animator")
+    if not animator then
+        local created = Instance.new("Animator")
+        created.Parent = hum
+        animator = created
+    end
+    if not animator then
+        return
+    end
+
+    local loadedAny = false
+    for key, assetId in mapping do
+        if assetId ~= "" then
+            local anim = Instance.new("Animation")
+            anim.Name = "StalkerAnim_" .. key
+            anim.AnimationId = assetId
+            local ok, track = pcall(function()
+                return animator:LoadAnimation(anim)
+            end)
+            if ok and track then
+                local isAction = (key == "Attack" or key == "DoorBash")
+                track.Looped = not isAction
+                track.Priority = if isAction
+                    then Enum.AnimationPriority.Action
+                    else Enum.AnimationPriority.Movement
+                loadedTracks[key] = track
+                loadedAny = true
+            end
+        end
+    end
+    if loadedAny then
+        model:SetAttribute("UseAssetAnimations", true)
+    end
+end
+
+local function updateAssetLocomotionTrack()
+    if not stalkerModel or stalkerModel:GetAttribute("UseAssetAnimations") ~= true or not stalkerRoot then
+        return
+    end
+    local vel = stalkerRoot.AssemblyLinearVelocity
+    local flatSpeed = Vector3.new(vel.X, 0, vel.Z).Magnitude
+    local desired: AnimationTrack? = nil
+    if flatSpeed < 0.8 then
+        desired = loadedTracks.Idle
+    elseif currentState == "Chase" or currentState == "CheckLocker" then
+        desired = loadedTracks.Chase or loadedTracks.Walk
+    else
+        desired = loadedTracks.Walk or loadedTracks.Chase
+    end
+    if desired ~= currentLocoTrack then
+        if currentLocoTrack then
+            currentLocoTrack:Stop(0.2)
+        end
+        currentLocoTrack = desired
+        if desired then
+            desired:Play(0.2)
+        end
+    end
+end
+
 local function setState(newState: AIState)
     if currentState == newState then
         return
@@ -57,14 +155,30 @@ local function setState(newState: AIState)
     local prev = currentState
     currentState = newState
     workspace:SetAttribute("StalkerState", newState)
-    if newState == "Chase" and prev ~= "Chase" then
+    if stalkerModel then
+        stalkerModel:SetAttribute("AIState", newState)
+    end
+    if newState == "Chase" then
         net.StalkerEventFx:FireAllClients("ChaseStart")
-    elseif prev == "Chase" and newState ~= "Chase" then
+        ServerBus.BroadcastAudioCue(
+            "StalkerSpotted",
+            if stalkerRoot then stalkerRoot.Position else nil,
+            nil,
+            nil
+        )
+    elseif newState == "CheckLocker" then
+        ServerBus.BroadcastAudioCue(
+            "StalkerLockerCheck",
+            if stalkerRoot then stalkerRoot.Position else nil,
+            nil,
+            nil
+        )
+    elseif prev == "Chase" then
         net.StalkerEventFx:FireAllClients("ChaseEnd")
     end
 end
 
-local function emitLittlePigCallout(force: boolean?)
+local function emitLittlePigCallout(force: boolean?, lineIndex: number?)
     local now = os.clock()
     if not force and (now - lastCalloutTime) < Config.STALKER.CalloutCooldown then
         return
@@ -74,6 +188,7 @@ local function emitLittlePigCallout(force: boolean?)
     end
     lastCalloutTime = now
     net.StalkerEventFx:FireAllClients("LittlePig", stalkerRoot.Position)
+    ServerBus.BroadcastAudioCue("StalkerVoiceLine", stalkerRoot.Position, nil, lineIndex)
 end
 
 local function lockNetworkOwnership(model: Model)
@@ -102,6 +217,8 @@ local function findStalker(): boolean
             stalkerHumanoid = hum
             hum.RequiresNeck = false
             lockNetworkOwnership(found)
+            loadOptionalAssetAnimations(found, hum)
+            found:SetAttribute("AIState", currentState)
             workspace:SetAttribute("StalkerState", currentState)
             return true
         end
@@ -480,7 +597,11 @@ task.spawn(function()
                 if (now - lastAttackTime) >= Config.STALKER.AttackCooldown then
                     lastAttackTime = now
                     net.StalkerEventFx:FireAllClients("AttackSwing", stalkerRoot.Position)
-                    emitLittlePigCallout(false)
+                    ServerBus.BroadcastAudioCue("StalkerAttack", stalkerRoot.Position, nil, nil)
+                    if loadedTracks.Attack then
+                        loadedTracks.Attack:Play(0.08)
+                    end
+                    emitLittlePigCallout(false, 1)
                     if ServerBus.DamagePlayer then
                         ServerBus.DamagePlayer(targetPlayer, Config.STALKER.AttackDamage, "Stalker")
                     end
@@ -576,11 +697,16 @@ task.spawn(function()
 
         local nearbyDoor = findNearestDoor(stalkerRoot.Position, 6.8)
         if nearbyDoor and nearbyDoor:GetAttribute("DoorOpen") ~= true and ServerBus.OpenDoorByAI then
+            if loadedTracks.DoorBash then
+                loadedTracks.DoorBash:Play(0.08)
+            end
             ServerBus.OpenDoorByAI(nearbyDoor)
         end
 
         if not usedDirectChase then
             stepMovement()
         end
+
+        updateAssetLocomotionTrack()
     end
 end)

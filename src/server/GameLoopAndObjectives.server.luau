@@ -167,6 +167,7 @@ local function bindFusePickup(inst: Instance)
         player:SetAttribute("CarriedFuses", #bag)
 
         setObjectVisible(inst, false)
+        ServerBus.BroadcastAudioCue("FusePickup", nil, player, nil)
 
         broadcastObjectiveState(
             string.format(
@@ -201,13 +202,18 @@ local function bindBatteryPickup(inst: Instance)
         prompt.Enabled = false
         player:SetAttribute("SpareBatteries", currentSpare + 1)
         setObjectVisible(inst, false)
+        ServerBus.BroadcastAudioCue("BatteryPickup", nil, player, nil)
     end)
 end
 
 local function unlockExitGates()
     matchPhase = "Escape"
+    local alarmPos: Vector3? = nil
     for _, gate in CollectionService:GetTagged(Config.TAGS.ExitGate) do
         gate:SetAttribute("Unlocked", true)
+        if not alarmPos then
+            alarmPos = getInstancePosition(gate)
+        end
         local prompt = gate:FindFirstChildWhichIsA("ProximityPrompt", true)
         if prompt then
             prompt.Enabled = true
@@ -221,6 +227,9 @@ local function unlockExitGates()
                 light.Color = Color3.fromRGB(70, 245, 110)
             end
         end
+    end
+    if alarmPos then
+        ServerBus.BroadcastAudioCue("ExitUnlocked", alarmPos, nil, nil)
     end
     ServerBus.FirePowerRestored()
     broadcastObjectiveState(
@@ -268,6 +277,7 @@ local function bindGenerator(inst: Instance)
         local pos = getInstancePosition(inst)
         if pos then
             ServerBus.EmitNoise(pos, Config.NOISE_RADIUS.Generator, "Generator", player)
+            ServerBus.BroadcastAudioCue("GeneratorInstall", pos, nil, nil)
         end
 
         if fusesInstalled >= Config.FUSES_REQUIRED then

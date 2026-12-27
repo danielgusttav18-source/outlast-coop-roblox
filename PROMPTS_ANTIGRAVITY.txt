@@ -1,0 +1,39 @@
+=== CHECKLIST MANUAL NO ROBLOX STUDIO (ANTES DO TURNO 1) ===
+1. Salve a place vazia 1 vez (.rbxlx ou nuvem) e conecte o Rojo ('rojo serve').
+2. Ajuste no painel Properties:
+   - Lighting: LightingStyle = Realistic | PrioritizeLightingQuality = true
+   - Workspace: StreamingEnabled = true | ModelStreamingBehavior = Improved | StreamingIntegrityMode = PauseOutsideLoadedArea | PlayerScriptsUseInputActionSystem = Enabled
+   - VoiceChatService: UseAudioApi = Enabled
+   - StarterPlayer: CameraMode = LockFirstPerson | EnableMouseLockOption = false
+   - SoundService: AcousticSimulationEnabled = true
+3. Ative Assistant > ... > Settings > MCP Servers > Enable Studio as MCP server > Quick connect -> Antigravity.
+
+=== TURNO 1: VALIDACAO ESTATICA + MONTAGEM DO MAPA + STALKER BRUTAMONTES R15 ===
+Rode "node ./scripts/post_edit_check.mjs". Se houver qualquer erro de tipagem --!strict ou selene em src/, corrija diretamente no disco ate sair com codigo 0. Em seguida, usando o MCP Roblox_Studio (passe studio_id), execute scripts/studio_bootstrap.luau em datamodel_type = "Edit" e confirme no console que o mapa graybox e o Stalker Brutamontes R15 foram criados. Nao edite scripts via MCP.
+
+=== ANTES DO TURNO 2 (ECONOMIA DE TOKENS) ===
+/compact Mantenha apenas o studio_id e o status do bootstrap
+
+=== TURNO 2: PLAYTEST AUTOMATIZADO E VERIFICACAO VISUAL ===
+Use a skill fix-and-verify: inicie um playtest no Studio via MCP, aguarde 4 segundos, leia get_console_output e verifique erros de Server e Client. Confirme que ReplicatedStorage.Net, AudioFxController, o HUD da filmadora, o Stalker e o StalkerAnimator inicializam sem erros. Tire uma screen_capture focada no Workspace.Stalker e outra simulando a tecla F (visao noturna). Encerre o playtest (start_stop_play) e corrija no disco qualquer erro encontrado.
+
+=== ANTES DO TURNO 4 (ECONOMIA DE TOKENS) ===
+/clear
+
+=== TURNO 4: INTEGRAR MODELOS 3D REAIS (.fbx/.glb) + PBR (SurfaceAppearance) ===
+Antes de colar este prompt:
+1. No Roblox Studio, importe seu(s) .fbx/.glb pelo 3D Importer (ou insira da Caixa de Ferramentas).
+2. Coloque o brutamontes em ServerStorage > ImportedAssets com o nome "Stalker".
+3. (Opcional) Coloque props 3D em ServerStorage > ImportedAssets > Props com os nomes: HorrorDoor, HidingSpot, ObjectiveFuse, BatteryPickup, Generator, ExitGate.
+4. (Opcional) Coloque presets SurfaceAppearance prontos em ServerStorage > ImportedAssets > PBR.
+
+Prompt para colar no Antigravity:
+Usando o MCP Roblox_Studio (passe studio_id), execute scripts/apply_imported_assets.luau com datamodel_type = "Edit". Leia a saida no console, confirme que o novo modelo 3D do Stalker e os props importados preservaram SurfaceAppearance PBR, ModelStreamingMode = Atomic e AudioEmitter, e tire uma screen_capture de Workspace.Stalker para eu aprovar. Nao edite scripts sincronizados pelo Rojo via MCP.
+
+=== TURNO 5: VALIDAR AUDIO REAL (.mp3/.ogg: "Little pig!", CORRENTES E TRILHA DE PERSEGUICAO) ===
+Antes de colar este prompt:
+1. Cole os IDs dos seus arquivos de audio em src/shared/AssetCatalog.luau (ChainsLoop, VoiceLines, ChaseTheme, AmbientDrone, DoorCreak, DoorBash, NightVisionOn, etc.).
+2. Salve o arquivo (o Rojo sincroniza na hora).
+
+Prompt para colar no Antigravity:
+Rode "node ./scripts/post_edit_check.mjs" para validar AssetCatalog.luau e AudioFxController.client.luau. Depois use a skill fix-and-verify para iniciar um playtest no Studio via MCP, verificar get_console_output sem erros de audio/AssetId, confirmar em Client via execute_luau que SoundService.OutlastClientAudio e Workspace.Stalker.UpperTorso.StalkerAudioEmitter (ou HumanoidRootPart) estao ativos e tocando, e encerrar o playtest (start_stop_play).

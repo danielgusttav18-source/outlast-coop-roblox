@@ -110,6 +110,7 @@ local function revivePlayer(target: Player)
 
     syncPlayerAttributes(target, st)
     net.PlayerStatusChanged:FireAllClients(target.UserId, "Alive", nil)
+    ServerBus.BroadcastAudioCue("PlayerRevived", nil, target, nil)
 end
 
 local function setPlayerDowned(player: Player)
@@ -198,6 +199,7 @@ local function setPlayerDowned(player: Player)
     syncPlayerAttributes(player, st)
     net.BatteryUpdated:FireClient(player, st.Battery, false)
     net.PlayerStatusChanged:FireAllClients(player.UserId, "Downed", st.BleedoutRemaining)
+    ServerBus.BroadcastAudioCue("PlayerDowned", nil, player, nil)
 end
 
 -- === SISTEMA DE ARMÁRIOS (HIDING SPOTS) ===
@@ -238,6 +240,9 @@ local function exitLocker(player: Player, pulledByStalker: boolean)
     if pulledByStalker and root then
         net.StalkerEventFx:FireClient(player, "PulledFromLocker")
         ServerBus.EmitNoise(root.Position, Config.NOISE_RADIUS.DoorSlam, "LockerPull", player)
+        ServerBus.BroadcastAudioCue("LockerPull", root.Position, nil, nil)
+    elseif root then
+        ServerBus.BroadcastAudioCue("LockerExit", root.Position, nil, nil)
     end
 end
 
@@ -281,6 +286,7 @@ local function enterLocker(player: Player, spot: Model)
     syncPlayerAttributes(player, st)
     net.HidingStateChanged:FireClient(player, true, camPart.CFrame)
     ServerBus.EmitNoise(camPart.Position, Config.NOISE_RADIUS.Walk, "LockerEnter", player)
+    ServerBus.BroadcastAudioCue("LockerEnter", camPart.Position, nil, nil)
 end
 
 local function bindHidingSpot(inst: Instance)
@@ -372,7 +378,9 @@ local function toggleDoor(doorModel: Model, forceOpen: boolean?, actorPlayer: Pl
     end)
 
     local radius = if forceOpen then Config.NOISE_RADIUS.DoorSlam else Config.NOISE_RADIUS.Door
-    ServerBus.EmitNoise(hinge.Position, radius, if forceOpen then "DoorBash" else "DoorToggle", actorPlayer)
+    local doorCue = if forceOpen then "DoorBash" else "DoorToggle"
+    ServerBus.EmitNoise(hinge.Position, radius, doorCue, actorPlayer)
+    ServerBus.BroadcastAudioCue(doorCue, hinge.Position, nil, nil)
 end
 
 local function bindDoor(inst: Instance)
@@ -529,6 +537,7 @@ net.InteractRequest.OnServerEvent:Connect(function(player: Player, action: unkno
                 st.Battery = math.min(Config.BATTERY_MAX, st.Battery + Config.BATTERY_REFILL_AMOUNT)
                 syncPlayerAttributes(player, st)
                 net.BatteryUpdated:FireClient(player, st.Battery, st.NightVision)
+                ServerBus.BroadcastAudioCue("BatteryReload", nil, player, nil)
             end
         end
     elseif action == "UseMedicine" then
@@ -559,6 +568,7 @@ net.InteractRequest.OnServerEvent:Connect(function(player: Player, action: unkno
             local root = getRootAndHumanoid(player)
             if root then
                 ServerBus.EmitNoise(root.Position, Config.NOISE_RADIUS.Distraction, "Distraction", player)
+                ServerBus.BroadcastAudioCue("DistractionWhistle", root.Position, nil, nil)
             end
         end
     end

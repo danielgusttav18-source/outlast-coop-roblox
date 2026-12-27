@@ -102,6 +102,7 @@ ServerBus.OnPowerRestored(function()
             end
             net.WalriderStateChanged:FireAllClients("PossessedStalker", stalkerPos)
             net.StalkerEventFx:FireAllClients("WalriderPossession", stalkerPos)
+            ServerBus.BroadcastAudioCue("StalkerSpotted", stalkerPos, nil, nil)
             task.wait(2.8)
         end
 
@@ -127,6 +128,7 @@ ServerBus.OnPowerRestored(function()
                     local now = os.clock()
                     if (now - lastAttackAt) >= Config.WALRIDER.AttackCooldown then
                         lastAttackAt = now
+                        ServerBus.BroadcastAudioCue("StalkerAttack", walriderRoot.Position, nil, nil)
                         if ServerBus.DamagePlayer then
                             ServerBus.DamagePlayer(target, Config.WALRIDER.AttackDamage, "Walrider")
                         end
