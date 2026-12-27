@@ -422,7 +422,7 @@ for i, pos in patrolPositions do
     CollectionService:AddTag(node, "PatrolNode")
 end
 
--- 7. Rig Placeholder Funcional do Stalker
+-- 7. Rig Brutamontes do Stalker (estilo Chris Walker — corpo musculoso, cicatrizes, olhos brilhantes e correntes)
 local oldStalker = workspace:FindFirstChild("Stalker")
 if oldStalker then
     oldStalker:Destroy()
@@ -435,32 +435,177 @@ stalker.Parent = workspace
 
 local hrp = makePart({
     Name = "HumanoidRootPart",
-    Size = Vector3.new(2.4, 5.6, 1.6),
-    CFrame = CFrame.new(30, 3.8, 0),
-    Color = Color3.fromRGB(28, 22, 24),
-    Material = Enum.Material.Fabric,
+    Size = Vector3.new(2.6, 3.0, 1.8),
+    CFrame = CFrame.new(30, 4.4, 0),
+    Transparency = 1,
     Anchored = false,
+    CanCollide = true,
     Parent = stalker,
 })
 stalker.PrimaryPart = hrp
 
-local head = makePart({
-    Name = "Head",
-    Size = Vector3.new(1.6, 1.6, 1.6),
-    CFrame = hrp.CFrame * CFrame.new(0, 3.4, 0),
-    Color = Color3.fromRGB(160, 145, 140),
-    Material = Enum.Material.SmoothPlastic,
-    Anchored = false,
-    Parent = stalker,
-})
-local headWeld = Instance.new("WeldConstraint")
-headWeld.Part0 = hrp
-headWeld.Part1 = head
-headWeld.Parent = head
+local skinColor = Color3.fromRGB(168, 152, 142)
+local scarColor = Color3.fromRGB(95, 32, 32)
+local pantsColor = Color3.fromRGB(42, 44, 46)
+local chainColor = Color3.fromRGB(68, 56, 48)
+
+local function addLimb(
+    name: string,
+    size: Vector3,
+    offset: CFrame,
+    color: Color3,
+    material: Enum.Material?,
+    shape: Enum.PartType?
+): Part
+    local p = makePart({
+        Name = name,
+        Size = size,
+        CFrame = hrp.CFrame * offset,
+        Color = color,
+        Material = material or Enum.Material.SmoothPlastic,
+        Anchored = false,
+        CanCollide = false,
+        Parent = stalker,
+    })
+    if shape then
+        p.Shape = shape
+    end
+    p.Massless = true
+    local weld = Instance.new("WeldConstraint")
+    weld.Part0 = hrp
+    weld.Part1 = p
+    weld.Parent = p
+    return p
+end
+
+-- Tronco largo, corcunda e abdômen musculoso
+addLimb("UpperTorso", Vector3.new(3.4, 2.2, 2.0), CFrame.new(0, 0.7, -0.1), skinColor, Enum.Material.Sand)
+addLimb("LowerTorso", Vector3.new(2.8, 1.2, 1.7), CFrame.new(0, -0.75, 0), skinColor, Enum.Material.Sand)
+addLimb(
+    "Traps",
+    Vector3.new(2.8, 0.9, 1.8),
+    CFrame.new(0, 1.9, 0.15) * CFrame.Angles(math.rad(15), 0, 0),
+    skinColor,
+    Enum.Material.Sand
+)
+-- Cicatrizes no peito
+addLimb(
+    "ScarChest1",
+    Vector3.new(1.5, 0.12, 0.08),
+    CFrame.new(-0.4, 0.9, -1.02) * CFrame.Angles(0, 0, math.rad(-25)),
+    scarColor
+)
+addLimb(
+    "ScarChest2",
+    Vector3.new(1.2, 0.1, 0.08),
+    CFrame.new(0.55, 0.55, -1.02) * CFrame.Angles(0, 0, math.rad(30)),
+    scarColor
+)
+
+-- Cabeça, rosto tenso, olhos pálidos brilhantes e boca
+local head =
+    addLimb("Head", Vector3.new(1.55, 1.65, 1.55), CFrame.new(0, 2.65, -0.25), skinColor, Enum.Material.Sand)
+addLimb("Brow", Vector3.new(1.45, 0.28, 0.35), CFrame.new(0, 2.95, -0.95), skinColor, Enum.Material.Sand)
+addLimb(
+    "EyeLeft",
+    Vector3.new(0.24, 0.16, 0.12),
+    CFrame.new(-0.34, 2.74, -1.02),
+    Color3.fromRGB(225, 240, 230),
+    Enum.Material.Neon
+)
+addLimb(
+    "EyeRight",
+    Vector3.new(0.24, 0.16, 0.12),
+    CFrame.new(0.34, 2.74, -1.02),
+    Color3.fromRGB(225, 240, 230),
+    Enum.Material.Neon
+)
+addLimb("MouthCavity", Vector3.new(0.75, 0.32, 0.15), CFrame.new(0, 2.22, -0.98), Color3.fromRGB(35, 14, 14))
+addLimb("Teeth", Vector3.new(0.62, 0.12, 0.16), CFrame.new(0, 2.28, -1.0), Color3.fromRGB(205, 195, 175))
+head.CanCollide = false
+
+-- Braços enormes, punhos fechados e algemas + correntes enferrujadas
+for _, side in { -1, 1 } do
+    local tag = if side == -1 then "Left" else "Right"
+    addLimb(
+        tag .. "Shoulder",
+        Vector3.new(1.35, 1.35, 1.35),
+        CFrame.new(side * 2.25, 1.25, -0.05),
+        skinColor,
+        Enum.Material.Sand
+    )
+    addLimb(
+        tag .. "UpperArm",
+        Vector3.new(1.15, 1.7, 1.15),
+        CFrame.new(side * 2.35, 0.05, -0.15) * CFrame.Angles(math.rad(-10), 0, math.rad(side * 6)),
+        skinColor,
+        Enum.Material.Sand
+    )
+    addLimb(
+        tag .. "Forearm",
+        Vector3.new(1.05, 1.6, 1.05),
+        CFrame.new(side * 2.45, -1.3, -0.45) * CFrame.Angles(math.rad(-22), 0, 0),
+        skinColor,
+        Enum.Material.Sand
+    )
+    addLimb(
+        tag .. "Fist",
+        Vector3.new(1.1, 0.95, 1.1),
+        CFrame.new(side * 2.45, -2.35, -0.7),
+        skinColor,
+        Enum.Material.Sand
+    )
+
+    -- Algema no pulso + elos de corrente pendurados
+    addLimb(
+        tag .. "Shackle",
+        Vector3.new(1.22, 0.38, 1.22),
+        CFrame.new(side * 2.45, -1.85, -0.6),
+        chainColor,
+        Enum.Material.CorrodedMetal
+    )
+    for linkIdx = 1, 4 do
+        addLimb(
+            tag .. "Chain_" .. tostring(linkIdx),
+            Vector3.new(0.24, 0.48, 0.18),
+            CFrame.new(side * (2.65 + linkIdx * 0.08), -2.1 - linkIdx * 0.38, -0.55 + linkIdx * 0.06)
+                * CFrame.Angles(0, math.rad(if linkIdx % 2 == 0 then 90 else 0), 0),
+            chainColor,
+            Enum.Material.CorrodedMetal
+        )
+    end
+end
+
+-- Pernas com calça rasgada de manicômio e pés pesados
+addLimb("Pelvis", Vector3.new(2.9, 0.85, 1.85), CFrame.new(0, -1.55, 0), pantsColor, Enum.Material.Fabric)
+for _, side in { -1, 1 } do
+    local tag = if side == -1 then "Left" else "Right"
+    addLimb(
+        tag .. "UpperLeg",
+        Vector3.new(1.25, 1.6, 1.3),
+        CFrame.new(side * 0.82, -2.55, 0),
+        pantsColor,
+        Enum.Material.Fabric
+    )
+    addLimb(
+        tag .. "LowerLeg",
+        Vector3.new(1.1, 1.3, 1.15),
+        CFrame.new(side * 0.82, -3.75, 0.05),
+        pantsColor,
+        Enum.Material.Fabric
+    )
+    addLimb(
+        tag .. "Foot",
+        Vector3.new(1.15, 0.5, 1.55),
+        CFrame.new(side * 0.82, -4.45, -0.15),
+        skinColor,
+        Enum.Material.Sand
+    )
+end
 
 local hum = Instance.new("Humanoid")
 hum.WalkSpeed = 9.5
-hum.HipHeight = 0.2
+hum.HipHeight = 3.2
 hum.MaxHealth = 99999
 hum.Health = 99999
 hum.Parent = stalker
