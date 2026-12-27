@@ -156,12 +156,28 @@ local exteriorFolder = Instance.new("Folder")
 exteriorFolder.Name = "ExteriorGrounds"
 exteriorFolder.Parent = mapFolder
 
--- Gramado verde noturno ao redor de todo o manicômio (para olhar pelas janelas!)
+-- Gramado verde noturno ao redor do manicômio (com recorte LIMPO na escada externa do Porão em X: -142..-110, Z: -60..-46!)
 makePart({
-    Name = "GrassWest",
-    Size = Vector3.new(150, 2, 260),
-    CFrame = CFrame.new(-185, -0.5, 0),
-    Color = Color3.fromRGB(36, 74, 38),
+    Name = "GrassWest_Far",
+    Size = Vector3.new(118, 2, 260),
+    CFrame = CFrame.new(-201, -0.5, 0),
+    Color = Color3.fromRGB(34, 68, 36),
+    Material = Enum.Material.Grass,
+    Parent = exteriorFolder,
+})
+makePart({
+    Name = "GrassWest_NearS",
+    Size = Vector3.new(32, 2, 176),
+    CFrame = CFrame.new(-126, -0.5, 42),
+    Color = Color3.fromRGB(34, 68, 36),
+    Material = Enum.Material.Grass,
+    Parent = exteriorFolder,
+})
+makePart({
+    Name = "GrassWest_NearN",
+    Size = Vector3.new(32, 2, 70),
+    CFrame = CFrame.new(-126, -0.5, -95),
+    Color = Color3.fromRGB(34, 68, 36),
     Material = Enum.Material.Grass,
     Parent = exteriorFolder,
 })
@@ -169,7 +185,7 @@ makePart({
     Name = "GrassNorth",
     Size = Vector3.new(380, 2, 80),
     CFrame = CFrame.new(0, -0.5, -100),
-    Color = Color3.fromRGB(36, 74, 38),
+    Color = Color3.fromRGB(34, 68, 36),
     Material = Enum.Material.Grass,
     Parent = exteriorFolder,
 })
@@ -177,7 +193,7 @@ makePart({
     Name = "GrassSouth",
     Size = Vector3.new(380, 2, 80),
     CFrame = CFrame.new(0, -0.5, 100),
-    Color = Color3.fromRGB(36, 74, 38),
+    Color = Color3.fromRGB(34, 68, 36),
     Material = Enum.Material.Grass,
     Parent = exteriorFolder,
 })
@@ -185,8 +201,62 @@ makePart({
     Name = "GrassEast",
     Size = Vector3.new(90, 2, 260),
     CFrame = CFrame.new(155, -0.5, 0),
-    Color = Color3.fromRGB(36, 74, 38),
+    Color = Color3.fromRGB(34, 68, 36),
     Material = Enum.Material.Grass,
+    Parent = exteriorFolder,
+})
+-- Fosso de concreto da escada externa descendo ao Porão
+makePart({
+    Name = "ExtStairWallN",
+    Size = Vector3.new(32, 15, 1),
+    CFrame = CFrame.new(-126, -6.5, -60),
+    Color = WALL_TRIM,
+    Parent = exteriorFolder,
+})
+makePart({
+    Name = "ExtStairWallS",
+    Size = Vector3.new(32, 15, 1),
+    CFrame = CFrame.new(-126, -6.5, -46),
+    Color = WALL_TRIM,
+    Parent = exteriorFolder,
+})
+makePart({
+    Name = "ExtStairFloor",
+    Size = Vector3.new(32, 1, 14),
+    CFrame = CFrame.new(-126, Y_BASEMENT, -53),
+    Color = FLOOR_BASEMENT,
+    Parent = exteriorFolder,
+})
+
+-- Gradil e pilares de entrada (com vão em Z = 0 para o Portão de Ferro que abre/fecha com E!)
+makePart({
+    Name = "FencePillarN",
+    Size = Vector3.new(2.2, 12, 2.2),
+    CFrame = CFrame.new(-142, 6, -4.2),
+    Color = Color3.fromRGB(54, 58, 56),
+    Parent = exteriorFolder,
+})
+makePart({
+    Name = "FencePillarS",
+    Size = Vector3.new(2.2, 12, 2.2),
+    CFrame = CFrame.new(-142, 6, 4.2),
+    Color = Color3.fromRGB(54, 58, 56),
+    Parent = exteriorFolder,
+})
+makePart({
+    Name = "FenceWallN",
+    Size = Vector3.new(1.0, 9.5, 38),
+    CFrame = CFrame.new(-142, 4.75, -24.5),
+    Color = Color3.fromRGB(44, 48, 48),
+    Material = Enum.Material.Metal,
+    Parent = exteriorFolder,
+})
+makePart({
+    Name = "FenceWallS",
+    Size = Vector3.new(1.0, 9.5, 65),
+    CFrame = CFrame.new(-142, 4.75, 38),
+    Color = Color3.fromRGB(44, 48, 48),
+    Material = Enum.Material.Metal,
     Parent = exteriorFolder,
 })
 
@@ -199,7 +269,6 @@ makePart({
     Material = Enum.Material.Pebble,
     Parent = exteriorFolder,
 })
--- Poças d'água brilhando na chuva
 for _, pz in { -5, 4, -2 } do
     makePart({
         Name = "RainPuddle",
@@ -213,7 +282,7 @@ for _, pz in { -5, 4, -2 } do
     })
 end
 
--- Chuva caindo em todo o exterior (visível do carro, do pátio e pelas janelas do manicômio!)
+-- Chuva caindo em todo o exterior
 local rainPanels = {
     Vector3.new(-175, 44, 0),
     Vector3.new(-175, 44, -65),
@@ -245,15 +314,16 @@ for i, rPos in rainPanels do
     rain.Parent = emitterPart
 end
 
--- Árvores da floresta (pinheiros densos ao redor de todo o terreno)
+-- Árvores da floresta com troncos FINCADOS NO CHÃO (cilindro em pé rotacionado 90° em Z!)
 local function buildPineTree(pos: Vector3, scale: number)
     local m = Instance.new("Model")
     m.Name = "PineTree"
     m.Parent = exteriorFolder
+    local trunkH = 15 * scale
     makePart({
         Name = "Trunk",
-        Size = Vector3.new(2.2 * scale, 14 * scale, 2.2 * scale),
-        CFrame = CFrame.new(pos + Vector3.new(0, 7 * scale, 0)),
+        Size = Vector3.new(trunkH, 2.2 * scale, 2.2 * scale),
+        CFrame = CFrame.new(pos + Vector3.new(0, trunkH * 0.5 - 1.2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
         Color = Color3.fromRGB(64, 44, 30),
         Material = Enum.Material.Wood,
         Shape = Enum.PartType.Cylinder,
@@ -426,6 +496,37 @@ makePart({
     Name = "GH_WallE",
     Size = Vector3.new(1, 11, 16),
     CFrame = CFrame.new(ghPos + Vector3.new(9, 5.5, 0)),
+    Color = WALL_WAINSCOT,
+    Parent = exteriorFolder,
+})
+-- Parede frontal fechando a Portaria com janela de vidro (esquerda) e vão da porta (direita)
+makePart({
+    Name = "GH_FrontSill",
+    Size = Vector3.new(10.5, 4.0, 1),
+    CFrame = CFrame.new(ghPos + Vector3.new(-3.75, 2.0, 8)),
+    Color = WALL_WAINSCOT,
+    Parent = exteriorFolder,
+})
+makePart({
+    Name = "GH_FrontWin",
+    Size = Vector3.new(10.5, 4.5, 0.25),
+    CFrame = CFrame.new(ghPos + Vector3.new(-3.75, 6.25, 8)),
+    Color = Color3.fromRGB(115, 140, 145),
+    Material = Enum.Material.Glass,
+    Transparency = 0.65,
+    Parent = exteriorFolder,
+})
+makePart({
+    Name = "GH_FrontTop",
+    Size = Vector3.new(18, 2.2, 1),
+    CFrame = CFrame.new(ghPos + Vector3.new(0, 9.9, 8)),
+    Color = WALL_UPPER,
+    Parent = exteriorFolder,
+})
+makePart({
+    Name = "GH_FrontPillarR",
+    Size = Vector3.new(1.8, 9.0, 1),
+    CFrame = CFrame.new(ghPos + Vector3.new(8.1, 4.5, 8)),
     Color = WALL_WAINSCOT,
     Parent = exteriorFolder,
 })
@@ -704,24 +805,38 @@ local function buildWindowedOuterWallX(prefix: string, yBase: number, zPos: numb
             })
             makePart({
                 Name = prefix .. "_Glass",
-                Size = Vector3.new(w, 5.6, 0.25),
+                Size = Vector3.new(w, 5.4, 0.2),
                 CFrame = CFrame.new(mid, yBase + 7.5, zPos),
-                Color = Color3.fromRGB(95, 125, 130),
+                Color = Color3.fromRGB(115, 145, 152),
                 Material = Enum.Material.Glass,
-                Transparency = 0.65,
+                Transparency = 0.72,
                 Parent = mapFolder,
             })
-            for bx = -w / 2 + 1.5, w / 2 - 1.5, 2.0 do
-                makePart({
-                    Name = prefix .. "_Bar",
-                    Size = Vector3.new(0.16, 5.6, 0.28),
-                    CFrame = CFrame.new(mid + bx, yBase + 7.5, zPos),
-                    Color = Color3.fromRGB(34, 36, 38),
-                    Material = Enum.Material.Metal,
-                    CanCollide = false,
-                    Parent = mapFolder,
-                })
-            end
+            makePart({
+                Name = prefix .. "_Ledge",
+                Size = Vector3.new(w + 0.4, 0.35, 1.35),
+                CFrame = CFrame.new(mid, yBase + 4.75, zPos),
+                Color = Color3.fromRGB(132, 136, 130),
+                Parent = mapFolder,
+            })
+            makePart({
+                Name = prefix .. "_MullionV",
+                Size = Vector3.new(0.18, 5.4, 0.32),
+                CFrame = CFrame.new(mid, yBase + 7.5, zPos),
+                Color = Color3.fromRGB(162, 166, 158),
+                Material = Enum.Material.Wood,
+                CanCollide = false,
+                Parent = mapFolder,
+            })
+            makePart({
+                Name = prefix .. "_MullionH",
+                Size = Vector3.new(w, 0.18, 0.32),
+                CFrame = CFrame.new(mid, yBase + 7.5, zPos),
+                Color = Color3.fromRGB(162, 166, 158),
+                Material = Enum.Material.Wood,
+                CanCollide = false,
+                Parent = mapFolder,
+            })
         end
         x = winEnd
     end
@@ -1685,7 +1800,15 @@ buildSafe(
 )
 buildBatteryItem("Bat_Gatehouse", ghPos + Vector3.new(-5.5, 3.6, -4))
 
--- TÉRREO (Y = 0)
+-- Portão de Ferro da Entrada Externa (abre/fecha com E!) + Porta da Portaria
+buildDetailedDoor("Door_FrontYardGate", Vector3.new(-142, Y_GROUND + 0.5, 0), 95, 90)
+buildDetailedDoor("Door_Gatehouse", Vector3.new(ghPos.X + 4.4, Y_GROUND + 0.5, ghPos.Z + 8), 95, 0)
+
+-- TÉRREO (Y = 0) — TODAS AS SALAS 100% FECHADAS COM PAREDES NOS 4 LADOS E PORTAS!
+-- Fechamento da Recepção em X = -86 (deixando arco largo de entrada no corredor principal em Z: -4..+4)
+hospitalWallZ("G_RecDivN", Y_GROUND, -60, -4, -86)
+hospitalWallZ("G_RecDivS", Y_GROUND, 4, 60, -86)
+
 hospitalWallX("G_SpineN1", Y_GROUND, -86, -48, -10)
 hospitalWallX("G_SpineN2", Y_GROUND, -42, 16, -10)
 hospitalWallX("G_SpineN3", Y_GROUND, 22, 82, -10)
@@ -1702,17 +1825,34 @@ addDoorHeader("G_HdrS1", Y_GROUND, -45, 10, 6, "REFEITÓRIO")
 addDoorHeader("G_HdrS2", Y_GROUND, 19, 10, 6, "SALA DE CONTROLE")
 addDoorHeader("G_HdrS3", Y_GROUND, 85, 10, 6, "ESCADA SUPERIOR")
 
+-- Paredes de fundo fechando todas as salas ao longo de Z = -46 e Z = +46 (com portas de saída de emergência!)
+hospitalWallX("G_BackN1", Y_GROUND, -86, -48, -46)
+hospitalWallX("G_BackN2", Y_GROUND, -42, 16, -46)
+hospitalWallX("G_BackN3", Y_GROUND, 22, 52, -46)
+addDoorHeader("G_BackHdrN1", Y_GROUND, -45, -46, 6, "SAÍDA ESCADA")
+addDoorHeader("G_BackHdrN2", Y_GROUND, 19, -46, 6, "SAÍDA ESCADA")
+
+hospitalWallX("G_BackS1", Y_GROUND, -86, -48, 46)
+hospitalWallX("G_BackS2", Y_GROUND, -42, 16, 46)
+hospitalWallX("G_BackS3", Y_GROUND, 22, 52, 46)
+addDoorHeader("G_BackHdrS1", Y_GROUND, -45, 46, 6, "ESCADA SUPERIOR")
+addDoorHeader("G_BackHdrS2", Y_GROUND, 19, 46, 6, "ESCADA SUPERIOR")
+
 hospitalWallZ("G_DivN1", Y_GROUND, -46, -10, -12)
 hospitalWallZ("G_DivN2", Y_GROUND, -46, -10, 52)
 hospitalWallZ("G_DivS1", Y_GROUND, 10, 46, -12)
 hospitalWallZ("G_DivS2", Y_GROUND, 10, 46, 52)
 
--- Porta principal da entrada do Manicômio + Portas internas do Térreo
+-- Porta principal da entrada do Manicômio + Portas internas (frente e fundo) do Térreo
 buildDetailedDoor("Door_MainEntrance", Vector3.new(-110, Y_GROUND + 0.5, 0), 95, 90)
 buildDetailedDoor("Door_G_Cells", Vector3.new(-45, Y_GROUND + 0.5, -10), 95, 0)
 buildDetailedDoor("Door_G_Infirmary", Vector3.new(19, Y_GROUND + 0.5, -10), 95, 0)
 buildDetailedDoor("Door_G_Cafeteria", Vector3.new(-45, Y_GROUND + 0.5, 10), -95, 0)
 buildDetailedDoor("Door_G_Control", Vector3.new(19, Y_GROUND + 0.5, 10), -95, 0)
+buildDetailedDoor("Door_G_CellsBack", Vector3.new(-45, Y_GROUND + 0.5, -46), 95, 0)
+buildDetailedDoor("Door_G_InfBack", Vector3.new(19, Y_GROUND + 0.5, -46), 95, 0)
+buildDetailedDoor("Door_G_CafBack", Vector3.new(-45, Y_GROUND + 0.5, 46), -95, 0)
+buildDetailedDoor("Door_G_CtrlBack", Vector3.new(19, Y_GROUND + 0.5, 46), -95, 0)
 
 -- Passagem estreita entre Enfermaria e Sala de Controle (Corredor Leste)
 buildSqueezePassage("Squeeze_Ground", Vector3.new(52, Y_GROUND + 0.5, -36), true)

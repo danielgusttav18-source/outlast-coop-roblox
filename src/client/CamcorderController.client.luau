@@ -13,9 +13,9 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local localPlayer = Players.LocalPlayer
 local net = Remotes.Get()
 
--- Estado da Filmadora 3D (tirar / guardar com [V], Visão Noturna [F], Lanterna da câmera [L])
+-- Filmadora Outlast: visor em tela cheia com animação de abrir/fechar [V], Visão Noturna [F], Lanterna [L]
 local camcorderRaised = true
-local raiseBlend = 1.0
+local shutterAlpha = 0
 local nightVisionOn = false
 local flashlightOn = true
 local isZooming = false
@@ -32,7 +32,6 @@ local activeSafeId: string? = nil
 
 localPlayer:SetAttribute("CamcorderRaised", camcorderRaised)
 
--- Limpa instâncias antigas
 for _, oldName in { "CamcorderNVColor", "CamcorderDOF" } do
     local old = Lighting:FindFirstChild(oldName)
     if old then
@@ -46,64 +45,7 @@ for _, oldName in { "LocalCamcorderEmitter", "HeldCamcorderModel" } do
     end
 end
 
--- === MODELO 3D DA FILMADORA NA MÃO DO JOGADOR (COM ANIMAÇÃO DE LEVANTAR/GUARDAR) ===
-local heldModel = Instance.new("Model")
-heldModel.Name = "HeldCamcorderModel"
-heldModel.Parent = workspace
-
-local function makeCamPart(
-    name: string,
-    size: Vector3,
-    color: Color3,
-    material: Enum.Material,
-    shape: Enum.PartType?
-): Part
-    local p = Instance.new("Part")
-    p.Name = name
-    p.Size = size
-    p.Color = color
-    p.Material = material
-    p.Anchored = true
-    p.CanCollide = false
-    p.CanQuery = false
-    p.CanTouch = false
-    p.CastShadow = false
-    if shape then
-        p.Shape = shape
-    end
-    p.Parent = heldModel
-    return p
-end
-
-local camBody =
-    makeCamPart("Body", Vector3.new(0.42, 0.44, 0.88), Color3.fromRGB(26, 28, 30), Enum.Material.Metal)
-local camLens = makeCamPart(
-    "Lens",
-    Vector3.new(0.32, 0.34, 0.34),
-    Color3.fromRGB(16, 18, 20),
-    Enum.Material.SmoothPlastic,
-    Enum.PartType.Cylinder
-)
-local camLed = makeCamPart(
-    "TorchLed",
-    Vector3.new(0.10, 0.14, 0.14),
-    Color3.fromRGB(255, 240, 200),
-    Enum.Material.Neon,
-    Enum.PartType.Cylinder
-)
-local camScreen =
-    makeCamPart("FlipScreen", Vector3.new(0.44, 0.30, 0.05), Color3.fromRGB(30, 58, 42), Enum.Material.Neon)
-local camRecLed = makeCamPart(
-    "RecLed",
-    Vector3.new(0.06, 0.06, 0.06),
-    Color3.fromRGB(255, 45, 45),
-    Enum.Material.Neon,
-    Enum.PartType.Ball
-)
-local camGrip =
-    makeCamPart("Strap", Vector3.new(0.08, 0.24, 0.46), Color3.fromRGB(45, 42, 40), Enum.Material.Fabric)
-
--- === EMISSOR DE LUZ DA FILMADORA (LANTERNA QUENTE + VISÃO NOTURNA VERDE) ===
+-- === EMISSOR DE LUZ DA CÂMERA (LANTERNA QUENTE + VISÃO NOTURNA INFRAVERMELHA) ===
 local camLightPart = Instance.new("Part")
 camLightPart.Name = "LocalCamcorderEmitter"
 camLightPart.Size = Vector3.new(0.2, 0.2, 0.2)
@@ -117,17 +59,17 @@ camLightPart.Parent = workspace
 local flashSpotLight = Instance.new("SpotLight")
 flashSpotLight.Name = "FlashlightSpot"
 flashSpotLight.Face = Enum.NormalId.Front
-flashSpotLight.Color = Color3.fromRGB(255, 238, 205)
-flashSpotLight.Brightness = 3.6
-flashSpotLight.Range = 54
-flashSpotLight.Angle = 50
+flashSpotLight.Color = Color3.fromRGB(255, 238, 208)
+flashSpotLight.Brightness = 3.8
+flashSpotLight.Range = 56
+flashSpotLight.Angle = 52
 flashSpotLight.Shadows = true
 flashSpotLight.Enabled = flashlightOn
 flashSpotLight.Parent = camLightPart
 
 local flashFillLight = Instance.new("PointLight")
 flashFillLight.Name = "FlashlightSoftFill"
-flashFillLight.Color = Color3.fromRGB(235, 220, 195)
+flashFillLight.Color = Color3.fromRGB(235, 222, 200)
 flashFillLight.Brightness = 0.45
 flashFillLight.Range = 14
 flashFillLight.Shadows = false
@@ -138,9 +80,9 @@ local nvSpotLight = Instance.new("SpotLight")
 nvSpotLight.Name = "NightVisionSpot"
 nvSpotLight.Face = Enum.NormalId.Front
 nvSpotLight.Color = Color3.fromRGB(165, 255, 195)
-nvSpotLight.Brightness = 4.0
-nvSpotLight.Range = 68
-nvSpotLight.Angle = 84
+nvSpotLight.Brightness = 4.2
+nvSpotLight.Range = 70
+nvSpotLight.Angle = 86
 nvSpotLight.Shadows = true
 nvSpotLight.Enabled = false
 nvSpotLight.Parent = camLightPart
@@ -157,7 +99,7 @@ nvFillLight.Parent = camLightPart
 local nvColorCorrection = Instance.new("ColorCorrectionEffect")
 nvColorCorrection.Name = "CamcorderNVColor"
 nvColorCorrection.TintColor = Color3.fromRGB(145, 255, 175)
-nvColorCorrection.Saturation = -0.84
+nvColorCorrection.Saturation = -0.85
 nvColorCorrection.Contrast = 0.36
 nvColorCorrection.Brightness = 0.14
 nvColorCorrection.Enabled = false
@@ -172,7 +114,7 @@ camDof.NearIntensity = 0
 camDof.Enabled = true
 camDof.Parent = Lighting
 
--- === ÁUDIO LOCAL (BATIMENTO CARDÍACO + CLIQUE DA CÂMERA) ===
+-- === ÁUDIO LOCAL VIA Config.AUDIO ===
 local audioFolder = SoundService:FindFirstChild("OutlastLocalAudio")
 if not audioFolder then
     audioFolder = Instance.new("Folder")
@@ -180,26 +122,35 @@ if not audioFolder then
     audioFolder.Parent = SoundService
 end
 
-local heartbeatSound = Instance.new("Sound")
-heartbeatSound.Name = "HeartbeatPulse"
-heartbeatSound.SoundId = "rbxassetid://9114221580"
-heartbeatSound.Volume = 0
-heartbeatSound.Parent = audioFolder
-
-local clickSound = Instance.new("Sound")
-clickSound.Name = "CamcorderClick"
-clickSound.SoundId = "rbxassetid://9113880168"
-clickSound.Volume = 0.45
-clickSound.PlaybackSpeed = 1.15
-clickSound.Parent = audioFolder
-
-local function playClick()
-    pcall(function()
-        clickSound:Play()
-    end)
+local heartbeatSound: Sound? = nil
+if Config.AUDIO.Heartbeat ~= "" then
+    local s = Instance.new("Sound")
+    s.Name = "HeartbeatPulse"
+    s.SoundId = Config.AUDIO.Heartbeat
+    s.Volume = 0
+    s.Parent = audioFolder
+    heartbeatSound = s
 end
 
--- === HUD ESTILO OUTLAST AUTÊNTICO (SEM SOBREPOR O CHAT DO ROBLOX!) ===
+local clickSound: Sound? = nil
+if Config.AUDIO.CamcorderClick ~= "" then
+    local s = Instance.new("Sound")
+    s.Name = "CamcorderClick"
+    s.SoundId = Config.AUDIO.CamcorderClick
+    s.Volume = 0.45
+    s.Parent = audioFolder
+    clickSound = s
+end
+
+local function playClick()
+    if clickSound then
+        pcall(function()
+            clickSound:Play()
+        end)
+    end
+end
+
+-- === HUD OUTLAST AUTÊNTICO EM TELA CHEIA (PAINEL DE GRAVAÇÃO NO CAMPO DE VISÃO!) ===
 local playerGui = localPlayer:WaitForChild("PlayerGui")
 local oldGui = playerGui:FindFirstChild("OutlastCamcorderHUD")
 if oldGui then
@@ -213,7 +164,17 @@ gui.ResetOnSpawn = false
 gui.DisplayOrder = 10
 gui.Parent = playerGui
 
--- Vinheta carmesim sutil só nas bordas (batimento cardíaco / baixa sanidade)
+-- Transição rápida de obturador ao levantar/guardar a filmadora [V]
+local shutterOverlay = Instance.new("Frame")
+shutterOverlay.Name = "ShutterTransition"
+shutterOverlay.Size = UDim2.fromScale(1, 1)
+shutterOverlay.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+shutterOverlay.BackgroundTransparency = 1
+shutterOverlay.BorderSizePixel = 0
+shutterOverlay.ZIndex = 18
+shutterOverlay.Parent = gui
+
+-- Vinheta carmesim sutil só nas bordas (batimento / baixa sanidade)
 local function createEdge(name: string, size: UDim2, pos: UDim2): Frame
     local f = Instance.new("Frame")
     f.Name = name
@@ -241,7 +202,7 @@ hitOverlay.BorderSizePixel = 0
 hitOverlay.ZIndex = 9
 hitOverlay.Parent = gui
 
--- Container do Visor da Filmadora (só visível quando a filmadora está levantada!)
+-- Painel de gravação estilo Outlast (visível quando a filmadora está ativa!)
 local viewfinder = Instance.new("Frame")
 viewfinder.Name = "OutlastViewfinder"
 viewfinder.Size = UDim2.fromScale(1, 1)
@@ -251,44 +212,62 @@ viewfinder.Parent = gui
 
 local function createBracket(pos: UDim2, anchorX: number, anchorY: number, dirX: number, dirY: number)
     local hBar = Instance.new("Frame")
-    hBar.Size = UDim2.fromOffset(36, 2)
+    hBar.Size = UDim2.fromOffset(42, 2)
     hBar.Position = pos
     hBar.AnchorPoint = Vector2.new(anchorX, anchorY)
-    hBar.BackgroundColor3 = Color3.fromRGB(230, 245, 232)
-    hBar.BackgroundTransparency = 0.28
+    hBar.BackgroundColor3 = Color3.fromRGB(232, 246, 236)
+    hBar.BackgroundTransparency = 0.22
     hBar.BorderSizePixel = 0
     hBar.Parent = viewfinder
 
     local vBar = Instance.new("Frame")
-    vBar.Size = UDim2.fromOffset(2, 36)
+    vBar.Size = UDim2.fromOffset(2, 42)
     vBar.Position = UDim2.new(
         pos.X.Scale,
-        pos.X.Offset + (if dirX < 0 then -34 else 0),
+        pos.X.Offset + (if dirX < 0 then -40 else 0),
         pos.Y.Scale,
-        pos.Y.Offset + (if dirY < 0 then -34 else 0)
+        pos.Y.Offset + (if dirY < 0 then -40 else 0)
     )
-    vBar.BackgroundColor3 = Color3.fromRGB(230, 245, 232)
-    vBar.BackgroundTransparency = 0.28
+    vBar.BackgroundColor3 = Color3.fromRGB(232, 246, 236)
+    vBar.BackgroundTransparency = 0.22
     vBar.BorderSizePixel = 0
     vBar.Parent = viewfinder
 end
 
-createBracket(UDim2.new(0, 22, 0, 56), 0, 0, 1, 1)
-createBracket(UDim2.new(1, -22, 0, 56), 1, 0, -1, 1)
-createBracket(UDim2.new(0, 22, 1, -22), 0, 1, 1, -1)
-createBracket(UDim2.new(1, -22, 1, -22), 1, 1, -1, -1)
+createBracket(UDim2.new(0, 24, 0, 56), 0, 0, 1, 1)
+createBracket(UDim2.new(1, -24, 0, 56), 1, 0, -1, 1)
+createBracket(UDim2.new(0, 24, 1, -24), 0, 1, 1, -1)
+createBracket(UDim2.new(1, -24, 1, -24), 1, 1, -1, -1)
 
--- Mira central + barra de zoom estilo Outlast (topo centro)
+-- Cruz fina de foco no centro da lente
+local crossH = Instance.new("Frame")
+crossH.Size = UDim2.fromOffset(18, 1)
+crossH.Position = UDim2.fromScale(0.5, 0.5)
+crossH.AnchorPoint = Vector2.new(0.5, 0.5)
+crossH.BackgroundColor3 = Color3.fromRGB(230, 245, 235)
+crossH.BackgroundTransparency = 0.55
+crossH.BorderSizePixel = 0
+crossH.Parent = viewfinder
+local crossV = Instance.new("Frame")
+crossV.Size = UDim2.fromOffset(1, 18)
+crossV.Position = UDim2.fromScale(0.5, 0.5)
+crossV.AnchorPoint = Vector2.new(0.5, 0.5)
+crossV.BackgroundColor3 = Color3.fromRGB(230, 245, 235)
+crossV.BackgroundTransparency = 0.55
+crossV.BorderSizePixel = 0
+crossV.Parent = viewfinder
+
+-- Barra de Zoom W ─── T (topo centro, igual ao Outlast!)
 local zoomBarBg = Instance.new("Frame")
 zoomBarBg.Size = UDim2.fromOffset(180, 6)
 zoomBarBg.Position = UDim2.new(0.5, -90, 0, 28)
-zoomBarBg.BackgroundColor3 = Color3.fromRGB(20, 26, 22)
-zoomBarBg.BackgroundTransparency = 0.35
+zoomBarBg.BackgroundColor3 = Color3.fromRGB(16, 20, 18)
+zoomBarBg.BackgroundTransparency = 0.3
 zoomBarBg.BorderSizePixel = 0
 zoomBarBg.Parent = viewfinder
 local zoomBarFill = Instance.new("Frame")
-zoomBarFill.Size = UDim2.fromScale(0.15, 1)
-zoomBarFill.BackgroundColor3 = Color3.fromRGB(220, 240, 225)
+zoomBarFill.Size = UDim2.fromScale(0.12, 1)
+zoomBarFill.BackgroundColor3 = Color3.fromRGB(225, 242, 230)
 zoomBarFill.BorderSizePixel = 0
 zoomBarFill.Parent = zoomBarBg
 
@@ -302,11 +281,11 @@ zoomLabel.TextColor3 = Color3.fromRGB(215, 235, 220)
 zoomLabel.Text = "W ────────── T"
 zoomLabel.Parent = viewfinder
 
--- Marcação ● REC + timecode no topo centro-esquerdo (fora da barra do Roblox!)
+-- ● REC + timecode no topo esquerdo (fora da barra do Roblox!)
 local recDot = Instance.new("Frame")
-recDot.Size = UDim2.fromOffset(12, 12)
-recDot.Position = UDim2.new(0, 185, 0, 22)
-recDot.BackgroundColor3 = Color3.fromRGB(240, 45, 45)
+recDot.Size = UDim2.fromOffset(13, 13)
+recDot.Position = UDim2.new(0, 188, 0, 22)
+recDot.BackgroundColor3 = Color3.fromRGB(240, 42, 42)
 recDot.BorderSizePixel = 0
 recDot.Parent = viewfinder
 local recCorner = Instance.new("UICorner")
@@ -314,36 +293,36 @@ recCorner.CornerRadius = UDim.new(1, 0)
 recCorner.Parent = recDot
 
 local recLabel = Instance.new("TextLabel")
-recLabel.Size = UDim2.fromOffset(220, 22)
-recLabel.Position = UDim2.new(0, 204, 0, 17)
+recLabel.Size = UDim2.fromOffset(240, 22)
+recLabel.Position = UDim2.new(0, 208, 0, 17)
 recLabel.BackgroundTransparency = 1
 recLabel.Font = Enum.Font.Code
-recLabel.TextSize = 18
+recLabel.TextSize = 19
 recLabel.TextXAlignment = Enum.TextXAlignment.Left
-recLabel.TextColor3 = Color3.fromRGB(240, 245, 240)
+recLabel.TextColor3 = Color3.fromRGB(242, 246, 242)
 recLabel.Text = "REC  00:00:00"
 recLabel.Parent = viewfinder
 
--- Marcações HD / AUTO / F2.4 (baixo esquerdo, igual ao Outlast!)
+-- Marcações técnicas reais de filmadora Outlast (baixo esquerdo)
 local camTechLabel = Instance.new("TextLabel")
-camTechLabel.Size = UDim2.fromOffset(120, 56)
-camTechLabel.Position = UDim2.new(0, 36, 1, -130)
+camTechLabel.Size = UDim2.fromOffset(150, 74)
+camTechLabel.Position = UDim2.new(0, 38, 1, -148)
 camTechLabel.BackgroundTransparency = 1
 camTechLabel.Font = Enum.Font.Code
 camTechLabel.TextSize = 13
 camTechLabel.TextXAlignment = Enum.TextXAlignment.Left
 camTechLabel.TextYAlignment = Enum.TextYAlignment.Bottom
-camTechLabel.TextColor3 = Color3.fromRGB(215, 235, 220)
-camTechLabel.Text = "[HD]\nAUTO\nF2.4  AWB"
+camTechLabel.TextColor3 = Color3.fromRGB(220, 238, 226)
+camTechLabel.Text = "AF   GAIN 18dB\n[HD]  AUTO\nF2.4  AWB"
 camTechLabel.Parent = viewfinder
 
--- === PAINEL DIREITO LIMPO: BATERIA + VIDA + SANIDADE + REMÉDIO/BANDANA + MISSÃO ===
+-- === PAINEL DIREITO LIMPO: BATERIA + SAÚDE + SANIDADE + MISSÃO ===
 local rightPanel = Instance.new("Frame")
 rightPanel.Name = "StatusAndMissionPanel"
 rightPanel.Size = UDim2.fromOffset(296, 250)
 rightPanel.Position = UDim2.new(1, -328, 0, 62)
 rightPanel.BackgroundColor3 = Color3.fromRGB(10, 14, 14)
-rightPanel.BackgroundTransparency = 0.42
+rightPanel.BackgroundTransparency = 0.44
 rightPanel.BorderSizePixel = 0
 rightPanel.ZIndex = 4
 rightPanel.Parent = gui
@@ -412,7 +391,7 @@ modeLabel.Font = Enum.Font.Code
 modeLabel.TextSize = 12
 modeLabel.TextXAlignment = Enum.TextXAlignment.Left
 modeLabel.TextColor3 = Color3.fromRGB(255, 232, 165)
-modeLabel.Text = "CÂMERA [V]: ON | LANTERNA [L]: ON | NV [F]: OFF"
+modeLabel.Text = "CÂM [V]: ON | LANT [L]: ON | NV [F]: OFF"
 modeLabel.ZIndex = 5
 modeLabel.Parent = rightPanel
 
@@ -459,8 +438,7 @@ objMainText.TextWrapped = true
 objMainText.TextXAlignment = Enum.TextXAlignment.Left
 objMainText.TextYAlignment = Enum.TextYAlignment.Top
 objMainText.TextColor3 = Color3.fromRGB(238, 242, 238)
-objMainText.Text =
-    "Passe pela Portaria, explore o Manicômio, pegue 3 Fusíveis e ligue o Gerador no Subsolo."
+objMainText.Text = "Passe pelo portão, explore o Manicômio, pegue 3 Fusíveis e ligue o Gerador no Subsolo."
 objMainText.ZIndex = 5
 objMainText.Parent = rightPanel
 
@@ -480,7 +458,7 @@ objProgress.Parent = rightPanel
 -- Barra de Stamina + Controles no rodapé
 local staminaBg = Instance.new("Frame")
 staminaBg.Size = UDim2.fromOffset(180, 7)
-staminaBg.Position = UDim2.new(0, 36, 1, -60)
+staminaBg.Position = UDim2.new(0, 38, 1, -58)
 staminaBg.BackgroundColor3 = Color3.fromRGB(25, 30, 28)
 staminaBg.BorderSizePixel = 0
 staminaBg.ZIndex = 5
@@ -494,7 +472,7 @@ staminaFill.Parent = staminaBg
 
 local controlsHint = Instance.new("TextLabel")
 controlsHint.Size = UDim2.fromOffset(760, 22)
-controlsHint.Position = UDim2.new(1, -796, 1, -50)
+controlsHint.Position = UDim2.new(1, -798, 1, -50)
 controlsHint.BackgroundTransparency = 1
 controlsHint.Font = Enum.Font.Code
 controlsHint.TextSize = 12
@@ -505,7 +483,7 @@ controlsHint.Text =
 controlsHint.ZIndex = 5
 controlsHint.Parent = gui
 
--- === MODAL DE TECLADO DE COFRE (DIGITAR SENHA DE 4 DÍGITOS) ===
+-- === MODAL DE TECLADO DE COFRE ===
 local safeModal = Instance.new("Frame")
 safeModal.Name = "SafeKeypadModal"
 safeModal.Size = UDim2.fromOffset(320, 210)
@@ -614,7 +592,6 @@ net.SafePromptOpened.OnClientEvent:Connect(function(safeId: string, msg: string)
     UserInputService.MouseIconEnabled = true
 end)
 
--- === LÓGICA DE LUZES E ANIMAÇÃO DA FILMADORA ===
 local function applyLightVisuals()
     local nvActive = camcorderRaised and nightVisionOn
     local flashActive = camcorderRaised and flashlightOn and not nightVisionOn
@@ -625,15 +602,6 @@ local function applyLightVisuals()
 
     flashSpotLight.Enabled = flashActive
     flashFillLight.Enabled = flashActive
-
-    camLed.Color = if nvActive
-        then Color3.fromRGB(110, 255, 145)
-        elseif flashActive then Color3.fromRGB(255, 240, 200)
-        else Color3.fromRGB(40, 44, 42)
-    camScreen.Color = if nvActive
-        then Color3.fromRGB(55, 165, 85)
-        elseif camcorderRaised then Color3.fromRGB(32, 58, 48)
-        else Color3.fromRGB(14, 16, 16)
 
     viewfinder.Visible = camcorderRaised
     localPlayer:SetAttribute("CamcorderRaised", camcorderRaised)
@@ -668,6 +636,7 @@ UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: 
             return
         end
         camcorderRaised = not camcorderRaised
+        shutterAlpha = 0.88
         if not camcorderRaised and nightVisionOn then
             nightVisionOn = false
             net.ToggleNightVision:FireServer(false)
@@ -693,6 +662,7 @@ UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: 
         end
         if not camcorderRaised then
             camcorderRaised = true
+            shutterAlpha = 0.65
         end
         flashlightOn = not flashlightOn
         if flashlightOn and nightVisionOn then
@@ -772,35 +742,11 @@ RunService.RenderStepped:Connect(function(dt: number)
 
     camLightPart.CFrame = cam.CFrame
 
-    -- Animação suave da filmadora 3D levantando (visor) e abaixando (guardada na mão)
-    local targetBlend = if camcorderRaised then 1 else 0
-    local blendAlpha = 1 - (1 - 0.16) ^ (dt * 60)
-    raiseBlend += (targetBlend - raiseBlend) * blendAlpha
-
-    local isHidden = localPlayer:GetAttribute("IsHidden") == true
-    local inIntro = localPlayer:GetAttribute("InIntroCutscene") == true
-    if isHidden or inIntro then
-        camBody.CFrame = CFrame.new(0, -500, 0)
-        camLens.CFrame = CFrame.new(0, -500, 0)
-        camLed.CFrame = CFrame.new(0, -500, 0)
-        camScreen.CFrame = CFrame.new(0, -500, 0)
-        camRecLed.CFrame = CFrame.new(0, -500, 0)
-        camGrip.CFrame = CFrame.new(0, -500, 0)
+    if shutterAlpha > 0.01 then
+        shutterAlpha = math.max(0, shutterAlpha - dt * 4.2)
+        shutterOverlay.BackgroundTransparency = 1 - shutterAlpha
     else
-        local sway = math.sin(os.clock() * 2.1) * 0.014
-        -- Quando levantada fica discreta no canto inferior direito; quando abaixada desce na mão
-        local raisedCF = CFrame.new(0.82, -0.58 + sway, -1.32)
-            * CFrame.Angles(math.rad(4), math.rad(-10), math.rad(-3))
-        local loweredCF = CFrame.new(0.95, -1.32 + sway, -1.10)
-            * CFrame.Angles(math.rad(-26), math.rad(-22), math.rad(8))
-        local baseCF = cam.CFrame * loweredCF:Lerp(raisedCF, raiseBlend)
-
-        camBody.CFrame = baseCF
-        camLens.CFrame = baseCF * CFrame.new(0, 0.02, -0.52) * CFrame.Angles(0, math.rad(90), 0)
-        camLed.CFrame = baseCF * CFrame.new(0, 0.24, -0.38) * CFrame.Angles(0, math.rad(90), 0)
-        camScreen.CFrame = baseCF * CFrame.new(-0.36, 0.02, 0.08) * CFrame.Angles(0, math.rad(22), 0)
-        camRecLed.CFrame = baseCF * CFrame.new(0.14, 0.16, 0.45)
-        camGrip.CFrame = baseCF * CFrame.new(0.24, 0, 0.02)
+        shutterOverlay.BackgroundTransparency = 1
     end
 
     local targetFov = if isZooming and camcorderRaised then Config.ZOOM_FOV else Config.DEFAULT_FOV
@@ -815,16 +761,14 @@ RunService.RenderStepped:Connect(function(dt: number)
 
     if camcorderRaised and nightVisionOn then
         if batteryLevel < 15 then
-            nvSpotLight.Brightness = if math.random() < 0.18 then 0.9 else 4.0
+            nvSpotLight.Brightness = if math.random() < 0.18 then 0.9 else 4.2
         else
-            nvSpotLight.Brightness = 4.0
+            nvSpotLight.Brightness = 4.2
         end
     end
 
     local sanity = (localPlayer:GetAttribute("Sanity") :: number?) or 100
     local lowSanityFactor = math.clamp((45 - sanity) / 45, 0, 1)
-
-    -- Batimento cardíaco dinâmico por proximidade do Gordão/Walrider ou baixa sanidade
     local stress = math.max(stalkerProximity, lowSanityFactor * 0.65)
     local bpm = math.floor(68 + stress * 105)
     local beatPeriod = 60 / math.max(bpm, 60)
@@ -833,11 +777,13 @@ RunService.RenderStepped:Connect(function(dt: number)
         heartbeatAccum -= beatPeriod
         if stress > 0.12 then
             heartbeatPulse = 0.25 + stress * 0.75
-            heartbeatSound.Volume = math.clamp(0.15 + stress * 0.85, 0, 1)
-            heartbeatSound.PlaybackSpeed = 0.9 + stress * 0.45
-            pcall(function()
-                heartbeatSound:Play()
-            end)
+            if heartbeatSound then
+                heartbeatSound.Volume = math.clamp(0.15 + stress * 0.85, 0, 1)
+                heartbeatSound.PlaybackSpeed = 0.9 + stress * 0.45
+                pcall(function()
+                    heartbeatSound:Play()
+                end)
+            end
         end
     end
     heartbeatPulse = math.max(0, heartbeatPulse - dt * 3.0)
@@ -876,11 +822,7 @@ RunService.RenderStepped:Connect(function(dt: number)
     local mins = math.floor((elapsed % 3600) / 60)
     local secs = math.floor(elapsed % 60)
     recLabel.Text = string.format("REC  %02d:%02d:%02d", hours, mins, secs)
-    local blinkOn = (secs % 2) == 0
-    recDot.Visible = blinkOn
-    camRecLed.Color = if blinkOn and camcorderRaised
-        then Color3.fromRGB(255, 40, 40)
-        else Color3.fromRGB(55, 12, 12)
+    recDot.Visible = (secs % 2) == 0
 
     local spare = (localPlayer:GetAttribute("SpareBatteries") :: number?) or 0
     local meds = (localPlayer:GetAttribute("Medicines") :: number?) or 0

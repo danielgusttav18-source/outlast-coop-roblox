@@ -99,6 +99,19 @@ local Config = {
         AttackCooldown = 1.8,
     },
 
+    -- Áudio (cole aqui seus Asset IDs do Roblox Creator Store / áudios enviados no Studio)
+    -- Ex: "rbxassetid://SEU_ID_AQUI" — vazio ("") fica silencioso até você escolher o som real
+    AUDIO = {
+        AmbientHorror = "", -- Trilha ambiente sombria estilo Outlast
+        ChaseMusic = "", -- Música de perseguição tensa estilo Outlast
+        Rain = "", -- Som de chuva noturna
+        Thunder = "", -- Trovão
+        Heartbeat = "", -- Batimento cardíaco
+        ChainDrag = "", -- Correntes arrastando no chão
+        LittlePigVoice = "", -- Áudio real da voz "Little pig!" (toca em 3D saindo da cabeça do Gordão)
+        CamcorderClick = "", -- Clique de ligar/desligar filmadora
+    },
+
     -- Tags padronizadas do CollectionService
     TAGS = {
         Fuse = "ObjectiveFuse",

@@ -70,12 +70,12 @@ local function resolveStalker(): StalkerMotors?
         return nil
     end
 
-    -- Áudio espacial 3D de correntes pesadas arrastando no chão!
+    -- Áudio espacial 3D de correntes pesadas arrastando no chão (configurado em Config.AUDIO.ChainDrag)
     local chainSound = root:FindFirstChild("ChainDragSound") :: Sound?
-    if not chainSound then
+    if not chainSound and Config.AUDIO.ChainDrag ~= "" then
         local s = Instance.new("Sound")
         s.Name = "ChainDragSound"
-        s.SoundId = "rbxassetid://9114074523"
+        s.SoundId = Config.AUDIO.ChainDrag
         s.Looped = true
         s.Volume = 0.0
         s.RollOffMode = Enum.RollOffMode.InverseTapered
