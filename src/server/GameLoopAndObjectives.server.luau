@@ -264,7 +264,7 @@ local function bindGenerator(inst: Instance)
         local bag = playerCarriedFuses[player]
         if not bag or #bag <= 0 then
             broadcastObjectiveState(
-                "Você precisa de um Fusível! Procure no Térreo (Celas), Andar Superior (Arquivos) e Subsolo (Caldeiras)."
+                "Você precisa de um Fusível! Procure nas gavetas da Enfermaria, Eletrochoque (Térreo), Caldeiras (Porão), Cirurgia e Dormitório (2º Andar)."
             )
             return
         end
@@ -350,7 +350,10 @@ ServerBus.OnMatchStart(function()
     fusesCollected = 0
     fusesInstalled = 0
     broadcastObjectiveState(
-        string.format("Encontrem %d fusíveis, liguem o gerador e sobrevivam.", Config.FUSES_REQUIRED)
+        string.format(
+            "Encontrem %d fusíveis nos 3 andares, abram cofres para suprimentos e religuem o Gerador no Porão!",
+            Config.FUSES_REQUIRED
+        )
     )
 end)
 

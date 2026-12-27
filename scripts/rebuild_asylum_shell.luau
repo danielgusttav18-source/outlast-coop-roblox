@@ -1,21 +1,20 @@
 --!strict
 -- Execute na Command Bar do Roblox Studio (modo Edit) ou via Studio MCP execute_luau (datamodel_type = "Edit").
--- Reconstroi o Manicomio Mount Massive com matematica 100% selada:
---  * 3 andares completos: Porao/Caldeiras (Y=-12), Terreo amplo (Y=0) e 2o Andar Superior (Y=+12)
---  * 2 caixas de escada 100% fechadas nas 4 paredes com 15 degraus macicos (ZERO buraco/limbo)
---  * Placas luminosas visiveis nos 2 sentidos ("↑ SUBIR PARA O TERREO", "↓ PORAO", "↑ 2o ANDAR")
---  * Iluminacao atmosferica estilo Outlast visivel (sem breu impossivel) com <= 14 luzes de sombra
---  * Pisos hospitalares quadriculados estilizados + SurfaceRole pronto para PBR MaterialVariant
---  * Gavetas deslizantes, Armarios de Vidro, 2 Cofres (0419 e 1973), Passagem Estreita, 4 NPCs de historia,
---    Stalker R15 funcional (pronto para troca por avatar 3D real) e Walrider dormente para o climax final.
+-- Manicomio Mount Massive EXPANDIDO (168 x 72 studs, 3 andares selados, 18 salas mobiliadas no estilo terror):
+--  * Porao (Y=-12): Necroterio com geladeiras de corpos, Oficina, Gerador (5 LEDs), Caldeiras
+--  * Terreo (Y=0): Recepcao, Enfermaria, Farmacia, Eletrochoque, Seguranca, Celas/Isolamento, Refeitorio, Lavanderia, Arquivos
+--  * 2o Andar (Y=+12): Sala do Diretor, Cirurgia, Terapia, Capela/Altar Ocultista, Dormitorio Masculino + 2 Fendas Estreitas
+--  * 2 escadas macicas cercadas por 4 paredes (ZERO buraco/limbo) com placas luminosas nos 2 sentidos
+--  * 5 Fusiveis + 3 Cofres (0419, 1973, 6614) + 8 Pilhas + 6 Remedios + 6 Bandagens + 5 NPCs + Stalker R15 + Walrider
+--  * Mobilia detalhada e limpa (sem poluir a passagem) + sangue realista (pocas, rastros, respingos na parede) + <= 14 sombras
 
 local ChangeHistoryService = game:GetService("ChangeHistoryService")
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 
 local recording = ChangeHistoryService:TryBeginRecording(
-    "RebuildExpandedAsylum3Floors",
-    "Reconstruir Manicomio 3 andares selado com iluminacao visivel, pisos detalhados, NPCs e sockets 3D"
+    "RebuildMegaFurnishedAsylum",
+    "Reconstruir Manicomio 168x72 3 andares 18 salas mobiliadas, 5 fusiveis, 3 cofres, sangue realista e 5 NPCs"
 )
 
 local function makePart(props: {
@@ -30,6 +29,7 @@ local function makePart(props: {
     CanTouch: boolean?,
     Massless: boolean?,
     Transparency: number?,
+    Reflectance: number?,
     CastShadow: boolean?,
     Shape: Enum.PartType?,
     Parent: Instance,
@@ -46,6 +46,7 @@ local function makePart(props: {
     p.CanTouch = if props.CanTouch ~= nil then props.CanTouch else true
     p.Massless = props.Massless or false
     p.Transparency = props.Transparency or 0
+    p.Reflectance = props.Reflectance or 0
     if props.CastShadow ~= nil then
         p.CastShadow = props.CastShadow
     end
@@ -78,17 +79,17 @@ local function createMotor(name: string, part0: BasePart, part1: BasePart, c0: C
 end
 
 -- =============================================================================
--- 1. ILUMINACAO DE TERROR VISIVEL ESTILO OUTLAST (SOMBRIA, MAS 100% JOGAVEL)
+-- 1. ILUMINACAO DE TERROR VISIVEL ESTILO OUTLAST (CLIMA PESADO, 100% LEGIVEL)
 -- =============================================================================
 Lighting.ClockTime = 0
-Lighting.Brightness = 0.45
-Lighting.Ambient = Color3.fromRGB(24, 29, 28)
+Lighting.Brightness = 0.48
+Lighting.Ambient = Color3.fromRGB(26, 31, 30)
 Lighting.OutdoorAmbient = Color3.fromRGB(18, 22, 24)
 Lighting.GlobalShadows = true
 Lighting.ShadowSoftness = 0.25
-Lighting.EnvironmentDiffuseScale = 0.30
-Lighting.EnvironmentSpecularScale = 0.90
-Lighting.ExposureCompensation = 0.08
+Lighting.EnvironmentDiffuseScale = 0.32
+Lighting.EnvironmentSpecularScale = 0.92
+Lighting.ExposureCompensation = 0.10
 
 for _, name in { "OutlastAtmosphere", "BaseHorrorColor", "HorrorBloom" } do
     local old = Lighting:FindFirstChild(name)
@@ -103,11 +104,11 @@ end
 
 local atm = Instance.new("Atmosphere")
 atm.Name = "OutlastAtmosphere"
-atm.Density = 0.34
+atm.Density = 0.30
 atm.Offset = 0.12
 atm.Color = Color3.fromRGB(18, 24, 22)
 atm.Decay = Color3.fromRGB(8, 12, 11)
-atm.Haze = 1.1
+atm.Haze = 0.95
 atm.Glare = 0
 atm.Parent = Lighting
 
@@ -115,14 +116,14 @@ local baseCC = Instance.new("ColorCorrectionEffect")
 baseCC.Name = "BaseHorrorColor"
 baseCC.Brightness = 0.02
 baseCC.Contrast = 0.16
-baseCC.Saturation = -0.28
+baseCC.Saturation = -0.26
 baseCC.TintColor = Color3.fromRGB(224, 238, 230)
 baseCC.Enabled = true
 baseCC.Parent = Lighting
 
 local bloom = Instance.new("BloomEffect")
 bloom.Name = "HorrorBloom"
-bloom.Intensity = 0.35
+bloom.Intensity = 0.34
 bloom.Size = 20
 bloom.Threshold = 1.25
 bloom.Enabled = true
@@ -166,6 +167,10 @@ local furnitureFolder = Instance.new("Folder")
 furnitureFolder.Name = "Furniture"
 furnitureFolder.Parent = mapFolder
 
+local bloodFolder = Instance.new("Folder")
+bloodFolder.Name = "HorrorBloodAndDecals"
+bloodFolder.Parent = mapFolder
+
 local npcsFolder = Instance.new("Folder")
 npcsFolder.Name = "StoryNPCs"
 npcsFolder.Parent = mapFolder
@@ -174,51 +179,57 @@ local lightsFolder = Instance.new("Folder")
 lightsFolder.Name = "LightingFixtures"
 lightsFolder.Parent = mapFolder
 
--- Paleta hospitalar realista (azulejos manchados, verde institucional, concreto umido)
-local FLOOR_TILE_A = Color3.fromRGB(72, 78, 74)
+-- Paleta realista de hospital psiquiatrico abandonado
+local FLOOR_TILE_A = Color3.fromRGB(74, 80, 76)
 local FLOOR_TILE_B = Color3.fromRGB(54, 62, 58)
-local FLOOR_UPPER_A = Color3.fromRGB(76, 76, 70)
+local FLOOR_UPPER_A = Color3.fromRGB(78, 78, 72)
 local FLOOR_UPPER_B = Color3.fromRGB(58, 60, 56)
 local FLOOR_BASEMENT = Color3.fromRGB(48, 51, 50)
 local WALL_LOWER = Color3.fromRGB(58, 78, 68)
-local WALL_UPPER = Color3.fromRGB(112, 114, 104)
+local WALL_UPPER = Color3.fromRGB(114, 116, 106)
 local WALL_BASEMENT = Color3.fromRGB(64, 67, 64)
 local TRIM_DARK = Color3.fromRGB(32, 36, 34)
 local CEILING_COL = Color3.fromRGB(56, 58, 56)
 local STEEL_DARK = Color3.fromRGB(40, 44, 46)
+local STEEL_BRUSHED = Color3.fromRGB(122, 128, 128)
 local DOOR_STEEL = Color3.fromRGB(54, 60, 57)
+local WOOD_DARK = Color3.fromRGB(66, 50, 38)
+local WOOD_OLD = Color3.fromRGB(82, 66, 50)
+local FABRIC_STAINED = Color3.fromRGB(168, 165, 152)
+local BLOOD_FRESH = Color3.fromRGB(76, 8, 8)
+local BLOOD_DRIED = Color3.fromRGB(50, 9, 9)
 
 local Y_BASEMENT = -12
 local Y_GROUND = 0
 local Y_UPPER = 12
 
 -- =============================================================================
--- 3. LAJES DE PISO E TETO COM RECORTES EXATOS PARA AS 2 ESCADAS (ZERO LIMBO!)
--- Footprint: X in [-58, +58] (116 studs), Z in [-28, +34] (62 studs)
--- Escada Leste (Terreo <-> Porao): X in [48, 58], Z in [6, 34], degraus Z=10.0..24.25
--- Escada Oeste (Terreo <-> 2o Andar): X in [-58, -48], Z in [6, 34], degraus Z=10.0..24.25
+-- 3. LAJES DE PISO E TETO SELADAS (168 x 72 STUDS — ZERO LIMBO!)
+-- X in [-84, +84], Z in [-32, +40]
+-- Escada Oeste (Terreo <-> 2o Andar): X in [-84, -74], Z in [7, 40], degraus Z=11.0..25.25
+-- Escada Leste (Terreo <-> Porao):   X in [74, 84],   Z in [7, 40], degraus Z=11.0..25.25
 -- =============================================================================
 local function tagSurface(part: BasePart, role: string)
     part:SetAttribute("SurfaceRole", role)
     CollectionService:AddTag(part, "Surface_" .. role)
 end
 
--- PORAO (laje continua sem buraco: X=-58.5..58.5, Z=-28.5..34.5)
+-- PORAO (laje continua sem fresta: X=-84.5..84.5, Z=-32.5..40.5)
 local bFloor = makePart({
     Name = "BasementFloor",
-    Size = Vector3.new(117.0, 1.0, 63.0),
-    CFrame = CFrame.new(0, Y_BASEMENT - 0.5, 3.0),
+    Size = Vector3.new(169.0, 1.0, 73.0),
+    CFrame = CFrame.new(0, Y_BASEMENT - 0.5, 4.0),
     Color = FLOOR_BASEMENT,
     Material = Enum.Material.Concrete,
     Parent = archFolder,
 })
 tagSurface(bFloor, "BasementFloor")
 
--- TERREO (recorte exato na caixa da Escada Leste: X=48.5..58.5, Z=10.0..34.5)
+-- TERREO (recorte exato na caixa da Escada Leste: X=74.5..84.5, Z=11.0..40.5)
 local gSlabMain = makePart({
     Name = "GroundFloor_Main",
-    Size = Vector3.new(107.0, 1.0, 63.0),
-    CFrame = CFrame.new(-5.0, Y_GROUND - 0.5, 3.0), -- X: -58.5..48.5
+    Size = Vector3.new(159.0, 1.0, 73.0),
+    CFrame = CFrame.new(-5.0, Y_GROUND - 0.5, 4.0), -- X: -84.5..74.5
     Color = FLOOR_TILE_A,
     Material = Enum.Material.Slate,
     Parent = archFolder,
@@ -227,19 +238,19 @@ tagSurface(gSlabMain, "HospitalFloor")
 
 local gSlabEast = makePart({
     Name = "GroundFloor_EastLanding",
-    Size = Vector3.new(10.0, 1.0, 38.5),
-    CFrame = CFrame.new(53.5, Y_GROUND - 0.5, -9.25), -- X: 48.5..58.5, Z: -28.5..10.0 (termina exato no degrau 1!)
+    Size = Vector3.new(10.0, 1.0, 43.5),
+    CFrame = CFrame.new(79.5, Y_GROUND - 0.5, -10.75), -- X: 74.5..84.5, Z: -32.5..11.0
     Color = FLOOR_TILE_A,
     Material = Enum.Material.Slate,
     Parent = archFolder,
 })
 tagSurface(gSlabEast, "HospitalFloor")
 
--- 2o ANDAR (recorte exato na caixa da Escada Oeste: X=-58.5..-48.5, Z=6.5..24.25)
+-- 2o ANDAR (recorte exato na caixa da Escada Oeste: X=-84.5..-74.5, Z=7.5..25.25)
 local uSlabMain = makePart({
     Name = "UpperFloor_Main",
-    Size = Vector3.new(107.0, 1.0, 63.0),
-    CFrame = CFrame.new(5.0, Y_UPPER - 0.5, 3.0), -- X: -48.5..58.5
+    Size = Vector3.new(159.0, 1.0, 73.0),
+    CFrame = CFrame.new(5.0, Y_UPPER - 0.5, 4.0), -- X: -74.5..84.5
     Color = FLOOR_UPPER_A,
     Material = Enum.Material.Slate,
     Parent = archFolder,
@@ -248,8 +259,8 @@ tagSurface(uSlabMain, "HospitalFloor")
 
 local uSlabWestNorth = makePart({
     Name = "UpperFloor_WestNorth",
-    Size = Vector3.new(10.0, 1.0, 35.0),
-    CFrame = CFrame.new(-53.5, Y_UPPER - 0.5, -11.0), -- X: -58.5..-48.5, Z: -28.5..6.5
+    Size = Vector3.new(10.0, 1.0, 40.0),
+    CFrame = CFrame.new(-79.5, Y_UPPER - 0.5, -12.5), -- X: -84.5..-74.5, Z: -32.5..7.5
     Color = FLOOR_UPPER_A,
     Material = Enum.Material.Slate,
     Parent = archFolder,
@@ -258,36 +269,35 @@ tagSurface(uSlabWestNorth, "HospitalFloor")
 
 local uSlabWestLanding = makePart({
     Name = "UpperFloor_WestLanding",
-    Size = Vector3.new(10.0, 1.0, 10.25),
-    CFrame = CFrame.new(-53.5, Y_UPPER - 0.5, 29.375), -- X: -58.5..-48.5, Z: 24.25..34.5 (comeca exato no degrau 15!)
+    Size = Vector3.new(10.0, 1.0, 15.25),
+    CFrame = CFrame.new(-79.5, Y_UPPER - 0.5, 32.875), -- X: -84.5..-74.5, Z: 25.25..40.5
     Color = FLOOR_UPPER_A,
     Material = Enum.Material.Slate,
     Parent = archFolder,
 })
 tagSurface(uSlabWestLanding, "HospitalFloor")
 
--- TETO DO 2o ANDAR / TELHADO (laje continua)
+-- TELHADO / TETO DO 2o ANDAR
 local roofSlab = makePart({
     Name = "AsylumRoofCeiling",
-    Size = Vector3.new(117.0, 1.0, 63.0),
-    CFrame = CFrame.new(0, Y_UPPER + 11.5, 3.0),
+    Size = Vector3.new(169.0, 1.0, 73.0),
+    CFrame = CFrame.new(0, Y_UPPER + 11.5, 4.0),
     Color = CEILING_COL,
     Material = Enum.Material.Concrete,
     Parent = archFolder,
 })
 tagSurface(roofSlab, "AsylumCeiling")
 
--- Acabamento quadriculado hospitalar nos corredores (visual limpo e realista mesmo antes de PBR!)
+-- Acabamento quadriculado hospitalar nos corredores dos 3 andares
 local floorDetailFolder = Instance.new("Folder")
 floorDetailFolder.Name = "FloorTiles"
 floorDetailFolder.Parent = archFolder
 
-for tx = -54, 54, 6 do
-    local isDark = (math.floor((tx + 60) / 6) % 2) == 0
-    -- Corredor Principal do Terreo (Z = -5.4..+5.4)
+for tx = -80, 80, 6 do
+    local isDark = (math.floor((tx + 90) / 6) % 2) == 0
     local tileG = makePart({
         Name = "HallTileG_" .. tostring(tx),
-        Size = Vector3.new(5.85, 0.04, 10.8),
+        Size = Vector3.new(5.85, 0.04, 12.8),
         CFrame = CFrame.new(tx, Y_GROUND + 0.02, 0),
         Color = if isDark then FLOOR_TILE_B else FLOOR_TILE_A,
         Material = Enum.Material.Marble,
@@ -298,12 +308,11 @@ for tx = -54, 54, 6 do
     })
     tagSurface(tileG, "HospitalFloor")
 
-    -- Corredor Sul do 2o Andar (Z = 22.6..33.4)
-    if tx >= -45 then
+    if tx >= -70 then
         local tileU = makePart({
             Name = "HallTileU_" .. tostring(tx),
-            Size = Vector3.new(5.85, 0.04, 10.6),
-            CFrame = CFrame.new(tx, Y_UPPER + 0.02, 28.0),
+            Size = Vector3.new(5.85, 0.04, 12.6),
+            CFrame = CFrame.new(tx, Y_UPPER + 0.02, 33.0),
             Color = if isDark then FLOOR_UPPER_B else FLOOR_UPPER_A,
             Material = Enum.Material.Marble,
             CanCollide = false,
@@ -313,28 +322,137 @@ for tx = -54, 54, 6 do
         })
         tagSurface(tileU, "HospitalFloor")
     end
+
+    if tx <= 70 then
+        makePart({
+            Name = "HallGrateB_" .. tostring(tx),
+            Size = Vector3.new(5.2, 0.05, 3.2),
+            CFrame = CFrame.new(tx, Y_BASEMENT + 0.025, 33.0),
+            Color = Color3.fromRGB(40, 42, 42),
+            Material = Enum.Material.DiamondPlate,
+            CanCollide = false,
+            CanQuery = false,
+            CastShadow = false,
+            Parent = floorDetailFolder,
+        })
+    end
 end
 
--- Manchas sutis de sangue e sujeira hospitalar (estilo Outlast)
-local function addFloorStain(pos: Vector3, sx: number, sz: number, col: Color3)
+-- =============================================================================
+-- 3B. SANGUE REALISTA (POCAS BRILHOSAS, RASTROS DE ARRASTO, RESPINGOS NA PAREDE)
+-- =============================================================================
+local function addBloodPool(pos: Vector3, radiusX: number, radiusZ: number, fresh: boolean?)
+    local col = if fresh then BLOOD_FRESH else BLOOD_DRIED
+    local refl = if fresh then 0.24 else 0.08
     makePart({
-        Name = "FloorStain",
-        Size = Vector3.new(sx, 0.045, sz),
-        CFrame = CFrame.new(pos) * CFrame.Angles(0, math.rad((pos.X * 13 + pos.Z * 7) % 180), 0),
+        Name = "BloodPoolCore",
+        Size = Vector3.new(radiusX, 0.04, radiusZ),
+        CFrame = CFrame.new(pos) * CFrame.Angles(0, math.rad((pos.X * 19 + pos.Z * 11) % 180), 0),
         Color = col,
         Material = Enum.Material.SmoothPlastic,
-        Transparency = 0.22,
+        Reflectance = refl,
+        Transparency = 0.14,
+        Shape = Enum.PartType.Cylinder,
         CanCollide = false,
         CanQuery = false,
         CastShadow = false,
-        Parent = floorDetailFolder,
+        Parent = bloodFolder,
     })
+    -- Gotas satelites irregulares para nao parecer um circulo artificial
+    for i = 1, 5 do
+        local ang = i * 1.25 + (pos.X * 0.2)
+        local dist = (radiusX + radiusZ) * 0.34 + (i % 3) * 0.45
+        local dropSz = 0.25 + (i % 3) * 0.22
+        makePart({
+            Name = "BloodDrop",
+            Size = Vector3.new(dropSz, 0.035, dropSz * 1.3),
+            CFrame = CFrame.new(pos.X + math.cos(ang) * dist, pos.Y, pos.Z + math.sin(ang) * dist)
+                * CFrame.Angles(0, ang, 0),
+            Color = col,
+            Material = Enum.Material.SmoothPlastic,
+            Reflectance = refl,
+            Transparency = 0.18,
+            CanCollide = false,
+            CanQuery = false,
+            CastShadow = false,
+            Parent = bloodFolder,
+        })
+    end
 end
 
-addFloorStain(Vector3.new(-14, Y_GROUND + 0.03, 1.5), 3.6, 2.2, Color3.fromRGB(72, 14, 14))
-addFloorStain(Vector3.new(18, Y_GROUND + 0.03, -2.0), 4.2, 1.9, Color3.fromRGB(65, 12, 12))
-addFloorStain(Vector3.new(-4, Y_UPPER + 0.03, 6.0), 4.8, 3.2, Color3.fromRGB(78, 12, 12))
-addFloorStain(Vector3.new(-36, Y_BASEMENT + 0.03, 4.0), 5.0, 2.8, Color3.fromRGB(68, 14, 14))
+local function addBloodDragTrail(startPos: Vector3, endPos: Vector3, width: number)
+    local delta = endPos - startPos
+    local dist = delta.Magnitude
+    if dist < 0.5 then
+        return
+    end
+    local steps = math.max(3, math.floor(dist / 1.8))
+    for i = 0, steps do
+        local t = i / steps
+        local p = startPos:Lerp(endPos, t)
+        local w = width * (1.0 - t * 0.45)
+        makePart({
+            Name = "BloodStreak",
+            Size = Vector3.new(w, 0.036, 1.9),
+            CFrame = CFrame.lookAt(p, endPos) * CFrame.new(((i % 2) - 0.5) * 0.18, 0, 0),
+            Color = if i % 2 == 0 then BLOOD_FRESH else BLOOD_DRIED,
+            Material = Enum.Material.SmoothPlastic,
+            Reflectance = 0.18,
+            Transparency = 0.18 + t * 0.25,
+            CanCollide = false,
+            CanQuery = false,
+            CastShadow = false,
+            Parent = bloodFolder,
+        })
+    end
+end
+
+local function addWallBloodSplatter(wallCF: CFrame, message: string?)
+    -- Manchas escorridas verticais na parede
+    for i = -2, 2 do
+        local h = 1.1 + ((i * i + 1) % 3) * 0.75
+        local w = 0.18 + ((i + 3) % 2) * 0.22
+        makePart({
+            Name = "WallBloodDrip",
+            Size = Vector3.new(w, h, 0.04),
+            CFrame = wallCF * CFrame.new(i * 0.45, -h * 0.25, 0),
+            Color = if i % 2 == 0 then BLOOD_FRESH else BLOOD_DRIED,
+            Material = Enum.Material.SmoothPlastic,
+            Reflectance = 0.15,
+            Transparency = 0.16,
+            CanCollide = false,
+            CanQuery = false,
+            CastShadow = false,
+            Parent = bloodFolder,
+        })
+    end
+    if message and message ~= "" then
+        local board = makePart({
+            Name = "BloodScrawl",
+            Size = Vector3.new(6.8, 2.2, 0.05),
+            CFrame = wallCF * CFrame.new(0, 0.6, -0.02),
+            Transparency = 1,
+            CanCollide = false,
+            CanQuery = false,
+            CastShadow = false,
+            Parent = bloodFolder,
+        })
+        local sg = Instance.new("SurfaceGui")
+        sg.Face = Enum.NormalId.Front
+        sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+        sg.PixelsPerStud = 36
+        sg.LightInfluence = 0.35
+        sg.Parent = board
+        local lbl = Instance.new("TextLabel")
+        lbl.Size = UDim2.fromScale(1, 1)
+        lbl.BackgroundTransparency = 1
+        lbl.Font = Enum.Font.Antique
+        lbl.Text = message
+        lbl.TextColor3 = Color3.fromRGB(132, 16, 16)
+        lbl.TextScaled = true
+        lbl.Parent = sg
+    end
+end
 
 -- =============================================================================
 -- 4. CONSTRUTOR MATEMATICO DE PAREDES + VAOS + PORTAS + PLACAS (ZERO PORTA TORTA)
@@ -369,7 +487,7 @@ local function addWallSign(parent: Instance, cf: CFrame, width: number, text: st
     gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
     gui.PixelsPerStud = 42
     gui.LightInfluence = if glowColor then 0 else 0.15
-    gui.Brightness = if glowColor then 1.6 else 1.15
+    gui.Brightness = if glowColor then 1.65 else 1.15
     gui.Parent = plaque
 
     local lbl = Instance.new("TextLabel")
@@ -385,7 +503,7 @@ local function addWallSign(parent: Instance, cf: CFrame, width: number, text: st
         local pt = Instance.new("PointLight")
         pt.Color = glowColor
         pt.Brightness = 0.85
-        pt.Range = 14
+        pt.Range = 16
         pt.Shadows = false
         pt.Parent = plaque
     end
@@ -403,7 +521,6 @@ local function buildExactDoorInOpening(
     model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
     model.Parent = doorsFolder
 
-    -- Batente de aco escuro flush dentro do vao exato
     makePart({
         Name = "FrameLeft",
         Size = Vector3.new(0.24, height, 1.14),
@@ -653,7 +770,7 @@ local function buildWallSpan(
             local zFace = if d.FlipSign then -0.60 else 0.60
             local rotY = if d.FlipSign then 0 else math.rad(180)
             local signCF = baseBasis * CFrame.new(d.Offset, d.Height + 0.9, zFace) * CFrame.Angles(0, rotY, 0)
-            addWallSign(archFolder, signCF, math.min(d.Width + 0.8, 6.2), d.SignText, d.SignGlow)
+            addWallSign(archFolder, signCF, math.min(d.Width + 0.8, 6.4), d.SignText, d.SignGlow)
         end
         if d.BothSidesSign and d.BothSidesSign ~= "" then
             local zFace2 = if d.FlipSign then 0.60 else -0.60
@@ -661,7 +778,7 @@ local function buildWallSpan(
             local signCF2 = baseBasis
                 * CFrame.new(d.Offset, d.Height + 0.9, zFace2)
                 * CFrame.Angles(0, rotY2, 0)
-            addWallSign(archFolder, signCF2, math.min(d.Width + 0.8, 6.2), d.BothSidesSign, d.SignGlow)
+            addWallSign(archFolder, signCF2, math.min(d.Width + 0.8, 6.4), d.BothSidesSign, d.SignGlow)
         end
 
         cursor = openEnd
@@ -670,16 +787,16 @@ local function buildWallSpan(
     placeSolidBlock(name .. "_Tail", cursor, totalLen - cursor, 0, wallHeight)
 end
 
--- === PAREDES DO TERREO (Y = 0..11, X = -58..+58, Z = -28..+34) ===
-buildWallSpan("G_OuterNorth", Vector3.new(-58, 0, -28), Vector3.new(58, 0, -28), Y_GROUND, 11, false, nil)
-buildWallSpan("G_OuterSouth", Vector3.new(-58, 0, 34), Vector3.new(58, 0, 34), Y_GROUND, 11, false, nil)
-buildWallSpan("G_OuterWest", Vector3.new(-58, 0, -28), Vector3.new(-58, 0, 34), Y_GROUND, 11, false, nil)
-buildWallSpan("G_OuterEast", Vector3.new(58, 0, -28), Vector3.new(58, 0, 34), Y_GROUND, 11, false, nil)
+-- === PAREDES DO TERREO (Y = 0..11, X = -84..+84, Z = -32..+40) ===
+buildWallSpan("G_OuterNorth", Vector3.new(-84, 0, -32), Vector3.new(84, 0, -32), Y_GROUND, 11, false, nil)
+buildWallSpan("G_OuterSouth", Vector3.new(-84, 0, 40), Vector3.new(84, 0, 40), Y_GROUND, 11, false, nil)
+buildWallSpan("G_OuterWest", Vector3.new(-84, 0, -32), Vector3.new(-84, 0, 40), Y_GROUND, 11, false, nil)
+buildWallSpan("G_OuterEast", Vector3.new(84, 0, -32), Vector3.new(84, 0, 40), Y_GROUND, 11, false, nil)
 
--- Corredor Principal do Terreo (Z = -6 e Z = +6 -> 12 studs de largura)
-buildWallSpan("G_HallNorth", Vector3.new(-58, 0, -6), Vector3.new(58, 0, -6), Y_GROUND, 11, false, {
+-- Corredor Principal do Terreo (Z = -7 e Z = +7 -> 14 studs de largura)
+buildWallSpan("G_HallNorth", Vector3.new(-84, 0, -7), Vector3.new(84, 0, -7), Y_GROUND, 11, false, {
     {
-        Offset = 15,
+        Offset = 17,
         Width = 6,
         Height = 9,
         DoorName = "Door_Recepcao",
@@ -687,7 +804,7 @@ buildWallSpan("G_HallNorth", Vector3.new(-58, 0, -6), Vector3.new(58, 0, -6), Y_
         FlipSign = false,
     },
     {
-        Offset = 44,
+        Offset = 51,
         Width = 6,
         Height = 9,
         DoorName = "Door_Enfermaria",
@@ -695,7 +812,7 @@ buildWallSpan("G_HallNorth", Vector3.new(-58, 0, -6), Vector3.new(58, 0, -6), Y_
         FlipSign = false,
     },
     {
-        Offset = 72,
+        Offset = 84,
         Width = 6,
         Height = 9,
         DoorName = "Door_Farmacia",
@@ -703,7 +820,15 @@ buildWallSpan("G_HallNorth", Vector3.new(-58, 0, -6), Vector3.new(58, 0, -6), Y_
         FlipSign = false,
     },
     {
-        Offset = 100,
+        Offset = 117,
+        Width = 6,
+        Height = 9,
+        DoorName = "Door_Eletrochoque",
+        SignText = "ELETROCHOQUE",
+        FlipSign = false,
+    },
+    {
+        Offset = 151,
         Width = 6,
         Height = 9,
         DoorName = "Door_Seguranca",
@@ -712,7 +837,7 @@ buildWallSpan("G_HallNorth", Vector3.new(-58, 0, -6), Vector3.new(58, 0, -6), Y_
     },
 })
 
-buildWallSpan("G_HallSouth", Vector3.new(-58, 0, 6), Vector3.new(58, 0, 6), Y_GROUND, 11, false, {
+buildWallSpan("G_HallSouth", Vector3.new(-84, 0, 7), Vector3.new(84, 0, 7), Y_GROUND, 11, false, {
     {
         Offset = 5,
         Width = 6,
@@ -724,15 +849,15 @@ buildWallSpan("G_HallSouth", Vector3.new(-58, 0, 6), Vector3.new(58, 0, 6), Y_GR
         SignGlow = Color3.fromRGB(100, 245, 165),
     },
     {
-        Offset = 26,
+        Offset = 29,
         Width = 6,
         Height = 9,
         DoorName = "Door_Isolamento",
-        SignText = "ISOLAMENTO",
+        SignText = "ISOLAMENTO / CELAS",
         FlipSign = true,
     },
     {
-        Offset = 58,
+        Offset = 66,
         Width = 6,
         Height = 9,
         DoorName = "Door_Refeitorio",
@@ -740,7 +865,15 @@ buildWallSpan("G_HallSouth", Vector3.new(-58, 0, 6), Vector3.new(58, 0, 6), Y_GR
         FlipSign = true,
     },
     {
-        Offset = 90,
+        Offset = 102,
+        Width = 6,
+        Height = 9,
+        DoorName = "Door_Lavanderia",
+        SignText = "LAVANDERIA",
+        FlipSign = true,
+    },
+    {
+        Offset = 139,
         Width = 6,
         Height = 9,
         DoorName = "Door_Arquivos",
@@ -748,7 +881,7 @@ buildWallSpan("G_HallSouth", Vector3.new(-58, 0, 6), Vector3.new(58, 0, 6), Y_GR
         FlipSign = true,
     },
     {
-        Offset = 111,
+        Offset = 163,
         Width = 6,
         Height = 9,
         DoorName = "Door_EscadaPorao",
@@ -758,37 +891,38 @@ buildWallSpan("G_HallSouth", Vector3.new(-58, 0, 6), Vector3.new(58, 0, 6), Y_GR
     },
 })
 
--- Divisorias internas das salas do Terreo
-buildWallSpan("G_Div_Rec_Enf", Vector3.new(-28, 0, -28), Vector3.new(-28, 0, -6), Y_GROUND, 11, false, nil)
-buildWallSpan("G_Div_Enf_Farm", Vector3.new(0, 0, -28), Vector3.new(0, 0, -6), Y_GROUND, 11, false, nil)
-buildWallSpan("G_Div_Farm_Seg", Vector3.new(28, 0, -28), Vector3.new(28, 0, -6), Y_GROUND, 11, false, nil)
--- Caixa de Escada Oeste (parede Leste solida no Terreo)
+-- Divisorias internas das 9 salas do Terreo
+buildWallSpan("G_Div_Rec_Enf", Vector3.new(-50, 0, -32), Vector3.new(-50, 0, -7), Y_GROUND, 11, false, nil)
+buildWallSpan("G_Div_Enf_Farm", Vector3.new(-16, 0, -32), Vector3.new(-16, 0, -7), Y_GROUND, 11, false, nil)
+buildWallSpan("G_Div_Farm_Lab", Vector3.new(16, 0, -32), Vector3.new(16, 0, -7), Y_GROUND, 11, false, nil)
+buildWallSpan("G_Div_Lab_Seg", Vector3.new(50, 0, -32), Vector3.new(50, 0, -7), Y_GROUND, 11, false, nil)
+
 buildWallSpan(
     "G_StairWest_EastWall",
-    Vector3.new(-48, 0, 6),
-    Vector3.new(-48, 0, 34),
+    Vector3.new(-74, 0, 7),
+    Vector3.new(-74, 0, 40),
     Y_GROUND,
     11,
     false,
     nil
 )
-buildWallSpan("G_Div_Iso_Ref", Vector3.new(-16, 0, 6), Vector3.new(-16, 0, 34), Y_GROUND, 11, false, nil)
-buildWallSpan("G_Div_Ref_Arq", Vector3.new(16, 0, 6), Vector3.new(16, 0, 34), Y_GROUND, 11, false, nil)
--- Caixa de Escada Leste (parede Oeste solida no Terreo)
-buildWallSpan("G_StairEast_WestWall", Vector3.new(48, 0, 6), Vector3.new(48, 0, 34), Y_GROUND, 11, false, nil)
+buildWallSpan("G_Div_Iso_Ref", Vector3.new(-36, 0, 7), Vector3.new(-36, 0, 40), Y_GROUND, 11, false, nil)
+buildWallSpan("G_Div_Ref_Lav", Vector3.new(0, 0, 7), Vector3.new(0, 0, 40), Y_GROUND, 11, false, nil)
+buildWallSpan("G_Div_Lav_Arq", Vector3.new(36, 0, 7), Vector3.new(36, 0, 40), Y_GROUND, 11, false, nil)
+buildWallSpan("G_StairEast_WestWall", Vector3.new(74, 0, 7), Vector3.new(74, 0, 40), Y_GROUND, 11, false, nil)
 
--- === PAREDES DO PORAO / CALDEIRAS (Y = -12..-1) ===
-buildWallSpan("B_OuterNorth", Vector3.new(-58, 0, -28), Vector3.new(58, 0, -28), Y_BASEMENT, 11, true, nil)
-buildWallSpan("B_OuterSouth", Vector3.new(-58, 0, 34), Vector3.new(58, 0, 34), Y_BASEMENT, 11, true, nil)
-buildWallSpan("B_OuterWest", Vector3.new(-58, 0, -28), Vector3.new(-58, 0, 34), Y_BASEMENT, 11, true, nil)
-buildWallSpan("B_OuterEast", Vector3.new(58, 0, -28), Vector3.new(58, 0, 34), Y_BASEMENT, 11, true, nil)
-buildWallSpan("B_StairEast_North", Vector3.new(48, 0, 6), Vector3.new(58, 0, 6), Y_BASEMENT, 11, true, nil)
-buildWallSpan("B_EastBoilerWall", Vector3.new(48, 0, -28), Vector3.new(48, 0, 6), Y_BASEMENT, 11, true, nil)
+-- === PAREDES DO PORAO / SUBSOLO (Y = -12..-1) ===
+buildWallSpan("B_OuterNorth", Vector3.new(-84, 0, -32), Vector3.new(84, 0, -32), Y_BASEMENT, 11, true, nil)
+buildWallSpan("B_OuterSouth", Vector3.new(-84, 0, 40), Vector3.new(84, 0, 40), Y_BASEMENT, 11, true, nil)
+buildWallSpan("B_OuterWest", Vector3.new(-84, 0, -32), Vector3.new(-84, 0, 40), Y_BASEMENT, 11, true, nil)
+buildWallSpan("B_OuterEast", Vector3.new(84, 0, -32), Vector3.new(84, 0, 40), Y_BASEMENT, 11, true, nil)
+buildWallSpan("B_StairEast_North", Vector3.new(74, 0, 7), Vector3.new(84, 0, 7), Y_BASEMENT, 11, true, nil)
+buildWallSpan("B_EastBoilerWall", Vector3.new(74, 0, -32), Vector3.new(74, 0, 7), Y_BASEMENT, 11, true, nil)
 
--- Saida da Escada Leste no Porao (arco aberto + PLACA VERDE LUMINOSA "↑ SUBIR PARA O TERREO"!)
-buildWallSpan("B_StairEast_West", Vector3.new(48, 0, 6), Vector3.new(48, 0, 34), Y_BASEMENT, 11, true, {
+-- Saida da Escada Leste no Porao com PLACA VERDE BRILHANTE "↑ SUBIR PARA O TERREO"!
+buildWallSpan("B_StairEast_West", Vector3.new(74, 0, 7), Vector3.new(74, 0, 40), Y_BASEMENT, 11, true, {
     {
-        Offset = 23,
+        Offset = 26,
         Width = 6,
         Height = 9,
         DoorName = "Arch_SubirTerreo",
@@ -800,18 +934,19 @@ buildWallSpan("B_StairEast_West", Vector3.new(48, 0, 6), Vector3.new(48, 0, 34),
     },
 })
 
--- Corredor Sul do Porao (Z = 22) conectando Necroterio, Gerador e Caldeiras
-buildWallSpan("B_HallNorth", Vector3.new(-58, 0, 22), Vector3.new(48, 0, 22), Y_BASEMENT, 11, true, {
+-- Corredor Sul do Porao (Z = 26)
+buildWallSpan("B_HallNorth", Vector3.new(-84, 0, 26), Vector3.new(74, 0, 26), Y_BASEMENT, 11, true, {
     {
-        Offset = 19,
+        Offset = 21,
         Width = 6,
         Height = 9,
         DoorName = "Door_Necroterio",
         SignText = "NECROTÉRIO",
         FlipSign = false,
     },
+    { Offset = 60, Width = 6, Height = 9, DoorName = "Door_Oficina", SignText = "OFICINA", FlipSign = false },
     {
-        Offset = 55,
+        Offset = 98,
         Width = 6,
         Height = 9,
         DoorName = "Door_Gerador",
@@ -820,7 +955,7 @@ buildWallSpan("B_HallNorth", Vector3.new(-58, 0, 22), Vector3.new(48, 0, 22), Y_
         SignGlow = Color3.fromRGB(255, 195, 85),
     },
     {
-        Offset = 89,
+        Offset = 138,
         Width = 6,
         Height = 9,
         DoorName = "Door_Caldeiras",
@@ -829,39 +964,49 @@ buildWallSpan("B_HallNorth", Vector3.new(-58, 0, 22), Vector3.new(48, 0, 22), Y_
     },
 })
 
--- Divisorias internas do Porao COM portas de loop de perseguicao
-buildWallSpan("B_Div_Nec_Gen", Vector3.new(-20, 0, -28), Vector3.new(-20, 0, 22), Y_BASEMENT, 11, true, {
+-- Divisorias internas do Porao com portas de fuga em loop
+buildWallSpan("B_Div_Nec_Ofi", Vector3.new(-42, 0, -32), Vector3.new(-42, 0, 26), Y_BASEMENT, 11, true, {
     {
-        Offset = 25,
+        Offset = 28,
         Width = 6,
         Height = 9,
-        DoorName = "Door_LoopNecGen",
-        SignText = "ACESSO GERADOR",
+        DoorName = "Door_LoopNecOfi",
+        SignText = "MANUTENÇÃO",
         FlipSign = false,
     },
 })
-buildWallSpan("B_Div_Gen_Boil", Vector3.new(14, 0, -28), Vector3.new(14, 0, 22), Y_BASEMENT, 11, true, {
+buildWallSpan("B_Div_Ofi_Gen", Vector3.new(-6, 0, -32), Vector3.new(-6, 0, 26), Y_BASEMENT, 11, true, {
     {
-        Offset = 25,
+        Offset = 28,
+        Width = 6,
+        Height = 9,
+        DoorName = "Door_LoopOfiGen",
+        SignText = "GERADOR",
+        FlipSign = false,
+    },
+})
+buildWallSpan("B_Div_Gen_Boil", Vector3.new(34, 0, -32), Vector3.new(34, 0, 26), Y_BASEMENT, 11, true, {
+    {
+        Offset = 28,
         Width = 6,
         Height = 9,
         DoorName = "Door_LoopGenBoil",
-        SignText = "ACESSO CALDEIRAS",
+        SignText = "CALDEIRAS",
         FlipSign = false,
     },
 })
 
 -- === PAREDES DO 2o ANDAR — ALA PSIQUIATRICA SUPERIOR (Y = +12..+23) ===
-buildWallSpan("U_OuterNorth", Vector3.new(-58, 0, -28), Vector3.new(58, 0, -28), Y_UPPER, 11, false, nil)
-buildWallSpan("U_OuterSouth", Vector3.new(-58, 0, 34), Vector3.new(58, 0, 34), Y_UPPER, 11, false, nil)
-buildWallSpan("U_OuterWest", Vector3.new(-58, 0, -28), Vector3.new(-58, 0, 34), Y_UPPER, 11, false, nil)
-buildWallSpan("U_OuterEast", Vector3.new(58, 0, -28), Vector3.new(58, 0, 34), Y_UPPER, 11, false, nil)
-buildWallSpan("U_StairWest_North", Vector3.new(-58, 0, 6), Vector3.new(-48, 0, 6), Y_UPPER, 11, false, nil)
+buildWallSpan("U_OuterNorth", Vector3.new(-84, 0, -32), Vector3.new(84, 0, -32), Y_UPPER, 11, false, nil)
+buildWallSpan("U_OuterSouth", Vector3.new(-84, 0, 40), Vector3.new(84, 0, 40), Y_UPPER, 11, false, nil)
+buildWallSpan("U_OuterWest", Vector3.new(-84, 0, -32), Vector3.new(-84, 0, 40), Y_UPPER, 11, false, nil)
+buildWallSpan("U_OuterEast", Vector3.new(84, 0, -32), Vector3.new(84, 0, 40), Y_UPPER, 11, false, nil)
+buildWallSpan("U_StairWest_North", Vector3.new(-84, 0, 7), Vector3.new(-74, 0, 7), Y_UPPER, 11, false, nil)
 
--- Saida da Escada Oeste no 2o Andar (arco aberto + PLACA LUMINOSA "↓ DESCER PARA O TERREO"!)
-buildWallSpan("U_StairWest_East", Vector3.new(-48, 0, 6), Vector3.new(-48, 0, 34), Y_UPPER, 11, false, {
+-- Saida da Escada Oeste no 2o Andar com PLACA VERDE "↓ DESCER PARA O TERREO"!
+buildWallSpan("U_StairWest_East", Vector3.new(-74, 0, 7), Vector3.new(-74, 0, 40), Y_UPPER, 11, false, {
     {
-        Offset = 23,
+        Offset = 26,
         Width = 6,
         Height = 9,
         DoorName = "Arch_DescerTerreo",
@@ -873,10 +1018,10 @@ buildWallSpan("U_StairWest_East", Vector3.new(-48, 0, 6), Vector3.new(-48, 0, 34
     },
 })
 
--- Corredor Sul do 2o Andar (Z = 22)
-buildWallSpan("U_HallNorth", Vector3.new(-48, 0, 22), Vector3.new(58, 0, 22), Y_UPPER, 11, false, {
+-- Corredor Sul do 2o Andar (Z = 26)
+buildWallSpan("U_HallNorth", Vector3.new(-74, 0, 26), Vector3.new(84, 0, 26), Y_UPPER, 11, false, {
     {
-        Offset = 16,
+        Offset = 15,
         Width = 6,
         Height = 9,
         DoorName = "Door_Diretor",
@@ -884,57 +1029,73 @@ buildWallSpan("U_HallNorth", Vector3.new(-48, 0, 22), Vector3.new(58, 0, 22), Y_
         FlipSign = false,
     },
     {
-        Offset = 50,
+        Offset = 48,
         Width = 6,
         Height = 9,
         DoorName = "Door_Cirurgia",
-        SignText = "CIRURGIA",
+        SignText = "SALA DE CIRURGIA",
         FlipSign = false,
     },
+    { Offset = 82, Width = 6, Height = 9, DoorName = "Door_Terapia", SignText = "TERAPIA", FlipSign = false },
     {
-        Offset = 86,
+        Offset = 113,
         Width = 6,
         Height = 9,
         DoorName = "Door_Capela",
         SignText = "CAPELA / ALTAR",
         FlipSign = false,
     },
-})
-
--- Divisorias do 2o Andar (com Passagem Estreita entre Cirurgia e Capela onde o Gordao NAO passa!)
-buildWallSpan("U_Div_Dir_Cir", Vector3.new(-16, 0, -28), Vector3.new(-16, 0, 22), Y_UPPER, 11, false, {
     {
-        Offset = 22,
+        Offset = 143,
         Width = 6,
         Height = 9,
-        DoorName = "Door_DirCir",
-        SignText = "ALA MÉDICA",
+        DoorName = "Door_Dormitorio",
+        SignText = "DORMITÓRIO",
         FlipSign = false,
     },
 })
--- Passagem estreita (2.35 studs de largura) entre X=20 em Z=-2..+0.35
-buildWallSpan("U_Div_Cir_Cap_N", Vector3.new(20, 0, -28), Vector3.new(20, 0, -2.0), Y_UPPER, 11, false, nil)
-buildWallSpan("U_Div_Cir_Cap_S", Vector3.new(20, 0, 0.35), Vector3.new(20, 0, 22), Y_UPPER, 11, false, nil)
-local squeezeBlock = makePart({
-    Name = "SqueezeGap_Upper",
-    Size = Vector3.new(1.4, 9.0, 2.35),
-    CFrame = CFrame.new(20, Y_UPPER + 4.5, -0.825),
-    Transparency = 1,
-    CanCollide = false,
-    CanQuery = false,
-    Parent = archFolder,
+
+-- Divisorias do 2o Andar (com 2 FENDAS ESTREITAS onde o jogador foge do Gordao!)
+buildWallSpan("U_Div_Dir_Cir", Vector3.new(-44, 0, -32), Vector3.new(-44, 0, 26), Y_UPPER, 11, false, {
+    { Offset = 28, Width = 6, Height = 9, DoorName = "Door_DirCir", SignText = "CIRURGIA", FlipSign = false },
 })
-local squeezeMod = Instance.new("PathfindingModifier")
-squeezeMod.Label = "RestrictedZone"
-squeezeMod.PassThrough = false
-squeezeMod.Parent = squeezeBlock
-addWallSign(
-    archFolder,
-    CFrame.new(19.3, Y_UPPER + 9.4, -0.825) * CFrame.Angles(0, math.rad(90), 0),
-    4.6,
-    "FENDA ESTREITA",
-    Color3.fromRGB(255, 220, 120)
-)
+buildWallSpan("U_Div_Cir_Ter", Vector3.new(-8, 0, -32), Vector3.new(-8, 0, 26), Y_UPPER, 11, false, nil)
+
+local function buildSqueezeDivider(name: string, xPos: number)
+    buildWallSpan(
+        name .. "_N",
+        Vector3.new(xPos, 0, -32),
+        Vector3.new(xPos, 0, -2.0),
+        Y_UPPER,
+        11,
+        false,
+        nil
+    )
+    buildWallSpan(name .. "_S", Vector3.new(xPos, 0, 0.35), Vector3.new(xPos, 0, 26), Y_UPPER, 11, false, nil)
+    local gapBlock = makePart({
+        Name = "SqueezeGap_" .. name,
+        Size = Vector3.new(1.4, 9.0, 2.35),
+        CFrame = CFrame.new(xPos, Y_UPPER + 4.5, -0.825),
+        Transparency = 1,
+        CanCollide = false,
+        CanQuery = false,
+        Parent = archFolder,
+    })
+    local mod = Instance.new("PathfindingModifier")
+    mod.Label = "RestrictedZone"
+    mod.PassThrough = false
+    mod.Parent = gapBlock
+    addWallSign(
+        archFolder,
+        CFrame.new(xPos - 0.65, Y_UPPER + 9.4, -0.825) * CFrame.Angles(0, math.rad(90), 0),
+        4.6,
+        "FENDA ESTREITA",
+        Color3.fromRGB(255, 220, 120)
+    )
+end
+
+buildSqueezeDivider("Ter_Cap", 24)
+buildSqueezeDivider("Cap_Dorm", 54)
 
 -- =============================================================================
 -- 5. AS 2 ESCADAS MACICAS SELADAS (15 DEGRAUS CADA — ZERO BURACO/ABISMO!)
@@ -943,9 +1104,9 @@ local stairsFolder = Instance.new("Folder")
 stairsFolder.Name = "SealedStaircases"
 stairsFolder.Parent = archFolder
 
--- 5A. ESCADA LESTE: Terreo (Y=0, Z=10.0) descendo para o Porao (Y=-12, Z=24.25), X=53.0
+-- 5A. ESCADA LESTE: Terreo (Y=0, Z=11.0) descendo para Porao (Y=-12, Z=25.25), X=79.0
 do
-    local stepStartZ = 10.0
+    local stepStartZ = 11.0
     local stepDepth = 0.95
     local stepRise = 0.75
     for i = 1, 15 do
@@ -955,7 +1116,7 @@ do
         local step = makePart({
             Name = "EastStairStep_" .. tostring(i),
             Size = Vector3.new(9.0, h, stepDepth + 0.02),
-            CFrame = CFrame.new(53.0, Y_BASEMENT + (h * 0.5), zCenter),
+            CFrame = CFrame.new(79.0, Y_BASEMENT + (h * 0.5), zCenter),
             Color = Color3.fromRGB(58, 60, 60),
             Material = Enum.Material.Concrete,
             Parent = stairsFolder,
@@ -964,8 +1125,8 @@ do
         makePart({
             Name = "EastStepNose_" .. tostring(i),
             Size = Vector3.new(8.9, 0.08, 0.14),
-            CFrame = CFrame.new(53.0, topY + 0.02, zCenter - (stepDepth * 0.5) + 0.07),
-            Color = Color3.fromRGB(160, 145, 90),
+            CFrame = CFrame.new(79.0, topY + 0.02, zCenter - (stepDepth * 0.5) + 0.07),
+            Color = Color3.fromRGB(165, 148, 92),
             Material = Enum.Material.Metal,
             CanCollide = false,
             CanQuery = false,
@@ -976,7 +1137,7 @@ do
     local slopeBot = Vector3.new(0, Y_BASEMENT + 2.8, stepStartZ + 15 * stepDepth)
     local railLen = (slopeBot - slopeTop).Magnitude
     local railMid = (slopeTop + slopeBot) * 0.5
-    for _, rx in { 48.85, 57.15 } do
+    for _, rx in { 74.85, 83.15 } do
         makePart({
             Name = "EastHandrail_" .. tostring(rx),
             Size = Vector3.new(0.16, 0.16, railLen),
@@ -992,9 +1153,9 @@ do
     end
 end
 
--- 5B. ESCADA OESTE: Terreo (Y=0, Z=10.0) subindo para o 2o Andar (Y=+12, Z=24.25), X=-53.0
+-- 5B. ESCADA OESTE: Terreo (Y=0, Z=11.0) subindo para 2o Andar (Y=+12, Z=25.25), X=-79.0
 do
-    local stepStartZ = 10.0
+    local stepStartZ = 11.0
     local stepDepth = 0.95
     local stepRise = 0.75
     for i = 1, 15 do
@@ -1004,7 +1165,7 @@ do
         local step = makePart({
             Name = "WestStairStep_" .. tostring(i),
             Size = Vector3.new(9.0, h, stepDepth + 0.02),
-            CFrame = CFrame.new(-53.0, Y_GROUND + (h * 0.5), zCenter),
+            CFrame = CFrame.new(-79.0, Y_GROUND + (h * 0.5), zCenter),
             Color = Color3.fromRGB(66, 70, 68),
             Material = Enum.Material.Concrete,
             Parent = stairsFolder,
@@ -1013,8 +1174,8 @@ do
         makePart({
             Name = "WestStepNose_" .. tostring(i),
             Size = Vector3.new(8.9, 0.08, 0.14),
-            CFrame = CFrame.new(-53.0, topY + 0.02, zCenter - (stepDepth * 0.5) + 0.07),
-            Color = Color3.fromRGB(160, 145, 90),
+            CFrame = CFrame.new(-79.0, topY + 0.02, zCenter - (stepDepth * 0.5) + 0.07),
+            Color = Color3.fromRGB(165, 148, 92),
             Material = Enum.Material.Metal,
             CanCollide = false,
             CanQuery = false,
@@ -1025,7 +1186,7 @@ do
     local slopeTop = Vector3.new(0, Y_UPPER + 2.8, stepStartZ + 15 * stepDepth)
     local railLen = (slopeTop - slopeBot).Magnitude
     local railMid = (slopeBot + slopeTop) * 0.5
-    for _, rx in { -57.15, -48.85 } do
+    for _, rx in { -83.15, -74.85 } do
         makePart({
             Name = "WestHandrail_" .. tostring(rx),
             Size = Vector3.new(0.16, 0.16, railLen),
@@ -1042,13 +1203,14 @@ do
 end
 
 -- =============================================================================
--- 6. CONSTRUTORES DE MOVEIS INTERATIVOS, COFRES E NPCS DE HISTORIA
+-- 6. CONSTRUTORES DE MOBILIA REALISTA DE TERROR (COM SOCKETBOUNDS PRESERVADO!)
 -- =============================================================================
 local function createLootModel(
     kind: "Fuse" | "Battery" | "Bandage" | "Medicine",
     name: string,
     cf: CFrame,
-    parent: Instance
+    parent: Instance,
+    startEnabled: boolean?
 ): Model
     local m = Instance.new("Model")
     m.Name = name
@@ -1087,7 +1249,7 @@ local function createLootModel(
     prompt.HoldDuration = if kind == "Fuse" then 0.8 else 0
     prompt.MaxActivationDistance = 7.5
     prompt.RequiresLineOfSight = false
-    prompt.Enabled = false
+    prompt.Enabled = if startEnabled ~= nil then startEnabled else false
     prompt.Parent = body
 
     local tag = if kind == "Fuse"
@@ -1099,6 +1261,710 @@ local function createLootModel(
     return m
 end
 
+-- Maca / Leito hospitalar detalhado (armação de ferro, rodinhas, colchão manchado, travesseiro, suporte de soro)
+local function buildHospitalBed(name: string, cf: CFrame, bloody: boolean, withIVStand: boolean?)
+    local model = Instance.new("Model")
+    model.Name = name
+    model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+    model:SetAttribute("MeshCategory", "HospitalGurney")
+    model:SetAttribute("HasRealMesh", false)
+    model.Parent = furnitureFolder
+
+    local sock = makePart({
+        Name = "SocketBounds",
+        Size = Vector3.new(3.4, 3.2, 7.2),
+        CFrame = cf * CFrame.new(0, 1.6, 0),
+        Transparency = 1,
+        CanCollide = false,
+        CanQuery = false,
+        CastShadow = false,
+        Parent = model,
+    })
+    sock:SetAttribute("MeshCategory", "HospitalGurney")
+    model.PrimaryPart = sock
+
+    local shell = Instance.new("Folder")
+    shell.Name = "PlaceholderMesh"
+    shell.Parent = model
+
+    -- Estrado de metal
+    makePart({
+        Name = "Frame",
+        Size = Vector3.new(3.2, 0.22, 6.8),
+        CFrame = cf * CFrame.new(0, 1.85, 0),
+        Color = STEEL_DARK,
+        Material = Enum.Material.Metal,
+        Parent = shell,
+    })
+    -- 4 pernas + rodinhas
+    for _, lx in { -1.42, 1.42 } do
+        for _, lz in { -3.15, 3.15 } do
+            makePart({
+                Name = "Leg",
+                Size = Vector3.new(0.16, 1.85, 0.16),
+                CFrame = cf * CFrame.new(lx, 0.925, lz),
+                Color = STEEL_BRUSHED,
+                Material = Enum.Material.Metal,
+                Parent = shell,
+            })
+        end
+    end
+    -- Cabeceira e peseira com barras
+    for _, hz in { -3.3, 3.3 } do
+        local hH = if hz < 0 then 1.8 else 1.25
+        makePart({
+            Name = "EndRailTop",
+            Size = Vector3.new(3.2, 0.14, 0.14),
+            CFrame = cf * CFrame.new(0, 1.85 + hH, hz),
+            Color = STEEL_BRUSHED,
+            Material = Enum.Material.Metal,
+            Parent = shell,
+        })
+        for _, bx in { -1.42, -0.5, 0.5, 1.42 } do
+            makePart({
+                Name = "EndBar",
+                Size = Vector3.new(0.10, hH, 0.10),
+                CFrame = cf * CFrame.new(bx, 1.85 + hH * 0.5, hz),
+                Color = STEEL_BRUSHED,
+                Material = Enum.Material.Metal,
+                CanCollide = false,
+                Parent = shell,
+            })
+        end
+    end
+    -- Colchao velho + travesseiro
+    makePart({
+        Name = "Mattress",
+        Size = Vector3.new(3.0, 0.55, 6.45),
+        CFrame = cf * CFrame.new(0, 2.24, 0),
+        Color = FABRIC_STAINED,
+        Material = Enum.Material.Fabric,
+        Parent = shell,
+    })
+    makePart({
+        Name = "Pillow",
+        Size = Vector3.new(2.1, 0.30, 1.15),
+        CFrame = cf * CFrame.new(0, 2.62, -2.35) * CFrame.Angles(math.rad(8), math.rad(4), 0),
+        Color = Color3.fromRGB(185, 182, 170),
+        Material = Enum.Material.Fabric,
+        CanCollide = false,
+        Parent = shell,
+    })
+    if bloody then
+        makePart({
+            Name = "BedBloodStain",
+            Size = Vector3.new(1.85, 0.04, 2.65),
+            CFrame = cf * CFrame.new(0.15, 2.53, 0.35) * CFrame.Angles(0, math.rad(12), 0),
+            Color = BLOOD_DRIED,
+            Material = Enum.Material.Fabric,
+            CanCollide = false,
+            CastShadow = false,
+            Parent = shell,
+        })
+        addBloodPool((cf * CFrame.new(1.5, 0.03, 0.5)).Position, 2.2, 1.7, true)
+    end
+    if withIVStand then
+        local ivBase = cf * CFrame.new(2.35, 0, -2.0)
+        makePart({
+            Name = "IVBase",
+            Size = Vector3.new(1.1, 0.10, 1.1),
+            CFrame = ivBase * CFrame.new(0, 0.05, 0),
+            Color = STEEL_DARK,
+            Material = Enum.Material.Metal,
+            CanCollide = false,
+            Parent = shell,
+        })
+        makePart({
+            Name = "IVPole",
+            Size = Vector3.new(0.10, 6.4, 0.10),
+            CFrame = ivBase * CFrame.new(0, 3.2, 0),
+            Color = STEEL_BRUSHED,
+            Material = Enum.Material.Metal,
+            CanCollide = false,
+            Parent = shell,
+        })
+        makePart({
+            Name = "IVBag",
+            Size = Vector3.new(0.42, 0.72, 0.18),
+            CFrame = ivBase * CFrame.new(0.28, 5.7, 0),
+            Color = Color3.fromRGB(190, 215, 200),
+            Material = Enum.Material.Glass,
+            Transparency = 0.42,
+            CanCollide = false,
+            Parent = shell,
+        })
+    end
+end
+
+-- Cadeira de madeira / ferro (pode ficar em pe ou tombada de lado para clima de panico!)
+local function buildChair(name: string, cf: CFrame, tippedOver: boolean?)
+    local m = Instance.new("Model")
+    m.Name = name
+    m.Parent = furnitureFolder
+    local baseCF = if tippedOver
+        then cf * CFrame.new(0, 0.95, 0) * CFrame.Angles(math.rad(82), math.rad(25), math.rad(12))
+        else cf
+    makePart({
+        Name = "Seat",
+        Size = Vector3.new(1.75, 0.16, 1.75),
+        CFrame = baseCF * CFrame.new(0, 1.6, 0),
+        Color = WOOD_OLD,
+        Material = Enum.Material.WoodPlanks,
+        Parent = m,
+    })
+    makePart({
+        Name = "Backrest",
+        Size = Vector3.new(1.75, 1.75, 0.14),
+        CFrame = baseCF * CFrame.new(0, 2.55, 0.80),
+        Color = WOOD_DARK,
+        Material = Enum.Material.WoodPlanks,
+        CanCollide = false,
+        Parent = m,
+    })
+    for _, lx in { -0.76, 0.76 } do
+        for _, lz in { -0.76, 0.76 } do
+            makePart({
+                Name = "Leg",
+                Size = Vector3.new(0.14, 1.6, 0.14),
+                CFrame = baseCF * CFrame.new(lx, 0.8, lz),
+                Color = WOOD_DARK,
+                Material = Enum.Material.Wood,
+                CanCollide = false,
+                Parent = m,
+            })
+        end
+    end
+end
+
+-- Mesa institucional / refeitorio / escrivaninha
+local function buildTable(
+    name: string,
+    cf: CFrame,
+    lenX: number,
+    depZ: number,
+    height: number,
+    isMetal: boolean?
+)
+    local m = Instance.new("Model")
+    m.Name = name
+    m.Parent = furnitureFolder
+    local topCol = if isMetal then STEEL_BRUSHED else WOOD_OLD
+    local legCol = if isMetal then STEEL_DARK else WOOD_DARK
+    local mat = if isMetal then Enum.Material.Metal else Enum.Material.WoodPlanks
+
+    makePart({
+        Name = "TableTop",
+        Size = Vector3.new(lenX, 0.22, depZ),
+        CFrame = cf * CFrame.new(0, height, 0),
+        Color = topCol,
+        Material = mat,
+        Parent = m,
+    })
+    for _, lx in { -(lenX * 0.5) + 0.28, (lenX * 0.5) - 0.28 } do
+        for _, lz in { -(depZ * 0.5) + 0.28, (depZ * 0.5) - 0.28 } do
+            makePart({
+                Name = "Leg",
+                Size = Vector3.new(0.20, height, 0.20),
+                CFrame = cf * CFrame.new(lx, height * 0.5, lz),
+                Color = legCol,
+                Material = Enum.Material.Metal,
+                Parent = m,
+            })
+        end
+    end
+end
+
+-- Sofa / Banco de espera hospitalar gasto
+local function buildWaitingBench(name: string, cf: CFrame, length: number)
+    local m = Instance.new("Model")
+    m.Name = name
+    m.Parent = furnitureFolder
+    local cushionCol = Color3.fromRGB(58, 66, 62)
+    makePart({
+        Name = "Seat",
+        Size = Vector3.new(length, 0.45, 2.3),
+        CFrame = cf * CFrame.new(0, 1.45, 0),
+        Color = cushionCol,
+        Material = Enum.Material.Fabric,
+        Parent = m,
+    })
+    makePart({
+        Name = "Back",
+        Size = Vector3.new(length, 1.75, 0.42),
+        CFrame = cf * CFrame.new(0, 2.45, 0.96),
+        Color = cushionCol,
+        Material = Enum.Material.Fabric,
+        Parent = m,
+    })
+    for _, ax in { -(length * 0.5) + 0.18, (length * 0.5) - 0.18 } do
+        makePart({
+            Name = "Arm",
+            Size = Vector3.new(0.32, 1.9, 2.3),
+            CFrame = cf * CFrame.new(ax, 1.15, 0),
+            Color = WOOD_DARK,
+            Material = Enum.Material.Wood,
+            Parent = m,
+        })
+    end
+end
+
+-- Cadeira de Rodas detalhada com SocketBounds
+local function buildWheelchairProp(name: string, cf: CFrame)
+    local model = Instance.new("Model")
+    model.Name = name
+    model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+    model:SetAttribute("MeshCategory", "Wheelchair")
+    model:SetAttribute("HasRealMesh", false)
+    model.Parent = furnitureFolder
+
+    local sock = makePart({
+        Name = "SocketBounds",
+        Size = Vector3.new(2.6, 3.4, 3.1),
+        CFrame = cf * CFrame.new(0, 1.7, 0),
+        Transparency = 1,
+        CanCollide = false,
+        CanQuery = false,
+        CastShadow = false,
+        Parent = model,
+    })
+    sock:SetAttribute("MeshCategory", "Wheelchair")
+    model.PrimaryPart = sock
+
+    local shell = Instance.new("Folder")
+    shell.Name = "PlaceholderMesh"
+    shell.Parent = model
+
+    makePart({
+        Name = "Seat",
+        Size = Vector3.new(1.8, 0.18, 1.8),
+        CFrame = cf * CFrame.new(0, 1.55, 0),
+        Color = Color3.fromRGB(36, 34, 34),
+        Material = Enum.Material.Fabric,
+        Parent = shell,
+    })
+    makePart({
+        Name = "Back",
+        Size = Vector3.new(1.8, 1.6, 0.16),
+        CFrame = cf * CFrame.new(0, 2.4, 0.85),
+        Color = Color3.fromRGB(36, 34, 34),
+        Material = Enum.Material.Fabric,
+        Parent = shell,
+    })
+    for _, sx in { -1.02, 1.02 } do
+        makePart({
+            Name = "BigWheel",
+            Size = Vector3.new(0.16, 2.25, 2.25),
+            CFrame = cf * CFrame.new(sx, 1.125, 0.25),
+            Color = STEEL_DARK,
+            Material = Enum.Material.Metal,
+            Shape = Enum.PartType.Cylinder,
+            Parent = shell,
+        })
+        makePart({
+            Name = "ArmRest",
+            Size = Vector3.new(0.14, 0.14, 1.7),
+            CFrame = cf * CFrame.new(sx * 0.92, 2.25, 0),
+            Color = STEEL_BRUSHED,
+            Material = Enum.Material.Metal,
+            CanCollide = false,
+            Parent = shell,
+        })
+    end
+end
+
+-- Estante industrial / hospitalar com caixas e frascos (com SocketBounds!)
+local function buildDetailedShelf(name: string, cf: CFrame, width: number)
+    local model = Instance.new("Model")
+    model.Name = name
+    model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+    model:SetAttribute("MeshCategory", "MetalShelf")
+    model:SetAttribute("HasRealMesh", false)
+    model.Parent = furnitureFolder
+
+    local sock = makePart({
+        Name = "SocketBounds",
+        Size = Vector3.new(width, 7.2, 2.0),
+        CFrame = cf * CFrame.new(0, 3.6, 0),
+        Transparency = 1,
+        CanCollide = false,
+        CanQuery = false,
+        CastShadow = false,
+        Parent = model,
+    })
+    sock:SetAttribute("MeshCategory", "MetalShelf")
+    model.PrimaryPart = sock
+
+    local shell = Instance.new("Folder")
+    shell.Name = "PlaceholderMesh"
+    shell.Parent = model
+
+    for _, lx in { -(width * 0.5) + 0.12, (width * 0.5) - 0.12 } do
+        for _, lz in { -0.88, 0.88 } do
+            makePart({
+                Name = "Post",
+                Size = Vector3.new(0.16, 7.2, 0.16),
+                CFrame = cf * CFrame.new(lx, 3.6, lz),
+                Color = STEEL_DARK,
+                Material = Enum.Material.Metal,
+                Parent = shell,
+            })
+        end
+    end
+    for idx, sy in { 0.8, 2.6, 4.4, 6.2 } do
+        makePart({
+            Name = "Shelf_" .. tostring(idx),
+            Size = Vector3.new(width, 0.12, 1.9),
+            CFrame = cf * CFrame.new(0, sy, 0),
+            Color = Color3.fromRGB(58, 62, 60),
+            Material = Enum.Material.Metal,
+            Parent = shell,
+        })
+        -- Caixas de arquivos e potes medicos sobre as prateleiras
+        makePart({
+            Name = "Box_" .. tostring(idx),
+            Size = Vector3.new(1.15, 0.85, 1.2),
+            CFrame = cf
+                * CFrame.new(-width * 0.24 + (idx % 2) * 0.6, sy + 0.48, 0.05)
+                * CFrame.Angles(0, math.rad(idx * 7), 0),
+            Color = Color3.fromRGB(110, 96, 78),
+            Material = Enum.Material.Cardboard,
+            CanCollide = false,
+            Parent = shell,
+        })
+        makePart({
+            Name = "Jar_" .. tostring(idx),
+            Size = Vector3.new(0.45, 0.65, 0.45),
+            CFrame = cf * CFrame.new(width * 0.22, sy + 0.38, -0.1),
+            Color = Color3.fromRGB(140, 178, 160),
+            Material = Enum.Material.Glass,
+            Transparency = 0.42,
+            Shape = Enum.PartType.Cylinder,
+            CanCollide = false,
+            Parent = shell,
+        })
+    end
+end
+
+-- Cadeira de Eletrochoque + Cabos + Sangue
+local function buildElectroshockChair(cf: CFrame)
+    local m = Instance.new("Model")
+    m.Name = "ElectroshockChair"
+    m.Parent = furnitureFolder
+
+    makePart({
+        Name = "HeavyBase",
+        Size = Vector3.new(3.2, 0.35, 3.2),
+        CFrame = cf * CFrame.new(0, 0.175, 0),
+        Color = STEEL_DARK,
+        Material = Enum.Material.DiamondPlate,
+        Parent = m,
+    })
+    makePart({
+        Name = "Seat",
+        Size = Vector3.new(2.2, 0.45, 2.2),
+        CFrame = cf * CFrame.new(0, 1.75, 0),
+        Color = Color3.fromRGB(54, 34, 28),
+        Material = Enum.Material.Leather,
+        Parent = m,
+    })
+    makePart({
+        Name = "Backrest",
+        Size = Vector3.new(2.2, 2.8, 0.38),
+        CFrame = cf * CFrame.new(0, 3.15, 0.95) * CFrame.Angles(math.rad(-10), 0, 0),
+        Color = Color3.fromRGB(54, 34, 28),
+        Material = Enum.Material.Leather,
+        Parent = m,
+    })
+    makePart({
+        Name = "HeadClamp",
+        Size = Vector3.new(1.3, 0.42, 0.85),
+        CFrame = cf * CFrame.new(0, 4.35, 0.68),
+        Color = STEEL_BRUSHED,
+        Material = Enum.Material.Metal,
+        Parent = m,
+    })
+    for _, sx in { -1.18, 1.18 } do
+        makePart({
+            Name = "ArmRest",
+            Size = Vector3.new(0.32, 0.25, 2.2),
+            CFrame = cf * CFrame.new(sx, 2.55, 0),
+            Color = STEEL_DARK,
+            Material = Enum.Material.Metal,
+            Parent = m,
+        })
+        makePart({
+            Name = "Strap",
+            Size = Vector3.new(0.42, 0.14, 0.35),
+            CFrame = cf * CFrame.new(sx, 2.70, -0.45),
+            Color = Color3.fromRGB(30, 26, 22),
+            Material = Enum.Material.Leather,
+            CanCollide = false,
+            Parent = m,
+        })
+    end
+    -- Caixa de choque ligada por cabo no chao
+    makePart({
+        Name = "ShockMachine",
+        Size = Vector3.new(2.0, 2.6, 1.4),
+        CFrame = cf * CFrame.new(3.2, 1.3, 0.6),
+        Color = Color3.fromRGB(48, 56, 52),
+        Material = Enum.Material.Metal,
+        Parent = m,
+    })
+    makePart({
+        Name = "PowerCable",
+        Size = Vector3.new(2.2, 0.12, 0.14),
+        CFrame = cf * CFrame.new(1.8, 0.08, 0.5),
+        Color = Color3.fromRGB(20, 20, 22),
+        Material = Enum.Material.SmoothPlastic,
+        CanCollide = false,
+        Parent = m,
+    })
+    addBloodPool((cf * CFrame.new(0, 0.03, -1.6)).Position, 2.8, 2.2, true)
+end
+
+-- Mesa de Autopsia em inox + Geladeiras de Corpos (Necroterio)
+local function buildAutopsyTable(name: string, cf: CFrame, bloody: boolean)
+    local m = Instance.new("Model")
+    m.Name = name
+    m.Parent = furnitureFolder
+    makePart({
+        Name = "Pedestal",
+        Size = Vector3.new(1.6, 2.5, 4.4),
+        CFrame = cf * CFrame.new(0, 1.25, 0),
+        Color = STEEL_DARK,
+        Material = Enum.Material.Metal,
+        Parent = m,
+    })
+    makePart({
+        Name = "SteelSlab",
+        Size = Vector3.new(3.2, 0.28, 7.2),
+        CFrame = cf * CFrame.new(0, 2.64, 0),
+        Color = STEEL_BRUSHED,
+        Material = Enum.Material.Metal,
+        Reflectance = 0.25,
+        Parent = m,
+    })
+    if bloody then
+        makePart({
+            Name = "AutopsyBlood",
+            Size = Vector3.new(1.6, 0.04, 3.2),
+            CFrame = cf * CFrame.new(0.2, 2.80, 0.2),
+            Color = BLOOD_FRESH,
+            Material = Enum.Material.SmoothPlastic,
+            Reflectance = 0.25,
+            CanCollide = false,
+            Parent = m,
+        })
+        addBloodPool((cf * CFrame.new(0, 0.03, 3.6)).Position, 2.4, 2.0, true)
+    end
+end
+
+local function buildMorgueFreezerWall(cf: CFrame)
+    local m = Instance.new("Model")
+    m.Name = "MorgueFreezers"
+    m.Parent = furnitureFolder
+    makePart({
+        Name = "FreezerBody",
+        Size = Vector3.new(14.0, 8.2, 2.6),
+        CFrame = cf * CFrame.new(0, 4.1, 0),
+        Color = Color3.fromRGB(92, 98, 98),
+        Material = Enum.Material.Metal,
+        Parent = m,
+    })
+    for col = -1, 1 do
+        for row = 0, 2 do
+            local doorCF = cf * CFrame.new(col * 4.2, 1.55 + row * 2.4, -1.34)
+            makePart({
+                Name = "CompartmentDoor",
+                Size = Vector3.new(3.6, 2.05, 0.14),
+                CFrame = doorCF,
+                Color = STEEL_BRUSHED,
+                Material = Enum.Material.Metal,
+                Reflectance = 0.18,
+                CanCollide = false,
+                Parent = m,
+            })
+            makePart({
+                Name = "Latch",
+                Size = Vector3.new(0.55, 0.18, 0.18),
+                CFrame = doorCF * CFrame.new(1.2, 0, -0.12),
+                Color = STEEL_DARK,
+                Material = Enum.Material.Metal,
+                CanCollide = false,
+                Parent = m,
+            })
+        end
+    end
+end
+
+-- Caldeira industrial detalhada com tubos e manometro (preserva SocketBounds!)
+local function buildIndustrialBoiler(name: string, cf: CFrame)
+    local model = Instance.new("Model")
+    model.Name = name
+    model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+    model:SetAttribute("MeshCategory", "IndustrialBoiler")
+    model:SetAttribute("HasRealMesh", false)
+    model.Parent = furnitureFolder
+
+    local sock = makePart({
+        Name = "SocketBounds",
+        Size = Vector3.new(6.0, 8.6, 5.2),
+        CFrame = cf * CFrame.new(0, 4.3, 0),
+        Transparency = 1,
+        CanCollide = false,
+        CanQuery = false,
+        CastShadow = false,
+        Parent = model,
+    })
+    sock:SetAttribute("MeshCategory", "IndustrialBoiler")
+    model.PrimaryPart = sock
+
+    local shell = Instance.new("Folder")
+    shell.Name = "PlaceholderMesh"
+    shell.Parent = model
+
+    makePart({
+        Name = "BoilerTank",
+        Size = Vector3.new(8.2, 4.8, 4.8),
+        CFrame = cf * CFrame.new(0, 4.2, 0) * CFrame.Angles(0, 0, math.rad(90)),
+        Color = Color3.fromRGB(64, 52, 46),
+        Material = Enum.Material.CorrodedMetal,
+        Shape = Enum.PartType.Cylinder,
+        Parent = shell,
+    })
+    makePart({
+        Name = "FurnaceGlow",
+        Size = Vector3.new(1.8, 1.1, 0.2),
+        CFrame = cf * CFrame.new(0, 2.2, 2.45),
+        Color = Color3.fromRGB(220, 82, 24),
+        Material = Enum.Material.Neon,
+        CanCollide = false,
+        Parent = shell,
+    })
+    makePart({
+        Name = "ExhaustPipe",
+        Size = Vector3.new(1.1, 3.4, 1.1),
+        CFrame = cf * CFrame.new(0, 9.2, 0),
+        Color = STEEL_DARK,
+        Material = Enum.Material.Metal,
+        CanCollide = false,
+        Parent = shell,
+    })
+end
+
+-- Bancos de Capela + Altar Ocultista com Velas
+local function buildChurchPew(name: string, cf: CFrame)
+    local m = Instance.new("Model")
+    m.Name = name
+    m.Parent = furnitureFolder
+    makePart({
+        Name = "Seat",
+        Size = Vector3.new(9.0, 0.25, 1.5),
+        CFrame = cf * CFrame.new(0, 1.5, 0),
+        Color = WOOD_DARK,
+        Material = Enum.Material.WoodPlanks,
+        Parent = m,
+    })
+    makePart({
+        Name = "Back",
+        Size = Vector3.new(9.0, 1.85, 0.24),
+        CFrame = cf * CFrame.new(0, 2.45, 0.72),
+        Color = WOOD_DARK,
+        Material = Enum.Material.WoodPlanks,
+        Parent = m,
+    })
+    for _, sx in { -4.1, 0, 4.1 } do
+        makePart({
+            Name = "Support",
+            Size = Vector3.new(0.28, 1.5, 1.5),
+            CFrame = cf * CFrame.new(sx, 0.75, 0),
+            Color = Color3.fromRGB(48, 36, 26),
+            Material = Enum.Material.Wood,
+            Parent = m,
+        })
+    end
+end
+
+local function buildOccultAltar(cf: CFrame)
+    local m = Instance.new("Model")
+    m.Name = "OccultAltar"
+    m.Parent = furnitureFolder
+    makePart({
+        Name = "StoneBase",
+        Size = Vector3.new(7.4, 3.2, 3.0),
+        CFrame = cf * CFrame.new(0, 1.6, 0),
+        Color = Color3.fromRGB(58, 56, 54),
+        Material = Enum.Material.Slate,
+        Parent = m,
+    })
+    makePart({
+        Name = "BloodCloth",
+        Size = Vector3.new(3.2, 0.08, 3.15),
+        CFrame = cf * CFrame.new(0, 3.24, 0),
+        Color = Color3.fromRGB(88, 14, 14),
+        Material = Enum.Material.Fabric,
+        CanCollide = false,
+        Parent = m,
+    })
+    for _, cx in { -2.8, -2.0, 2.0, 2.8 } do
+        makePart({
+            Name = "Candle",
+            Size = Vector3.new(0.24, 0.75, 0.24),
+            CFrame = cf * CFrame.new(cx, 3.6, -0.4),
+            Color = Color3.fromRGB(220, 208, 180),
+            Material = Enum.Material.SmoothPlastic,
+            CanCollide = false,
+            Parent = m,
+        })
+        local flame = makePart({
+            Name = "Flame",
+            Size = Vector3.new(0.16, 0.28, 0.16),
+            CFrame = cf * CFrame.new(cx, 4.08, -0.4),
+            Color = Color3.fromRGB(255, 155, 45),
+            Material = Enum.Material.Neon,
+            CanCollide = false,
+            CastShadow = false,
+            Parent = m,
+        })
+        if cx == -2.8 or cx == 2.8 then
+            local pt = Instance.new("PointLight")
+            pt.Color = Color3.fromRGB(255, 145, 55)
+            pt.Brightness = 0.85
+            pt.Range = 16
+            pt.Shadows = false
+            pt.Parent = flame
+        end
+    end
+end
+
+-- Grades de Cela de Isolamento
+local function buildCellBars(name: string, startPos: Vector3, lengthX: number, floorY: number)
+    local m = Instance.new("Model")
+    m.Name = name
+    m.Parent = furnitureFolder
+    makePart({
+        Name = "TopBar",
+        Size = Vector3.new(lengthX, 0.24, 0.24),
+        CFrame = CFrame.new(startPos.X + lengthX * 0.5, floorY + 9.8, startPos.Z),
+        Color = STEEL_DARK,
+        Material = Enum.Material.Metal,
+        Parent = m,
+    })
+    local count = math.floor(lengthX / 1.1)
+    for i = 0, count do
+        makePart({
+            Name = "Bar_" .. tostring(i),
+            Size = Vector3.new(0.14, 9.8, 0.14),
+            CFrame = CFrame.new(startPos.X + i * 1.1, floorY + 4.9, startPos.Z),
+            Color = STEEL_DARK,
+            Material = Enum.Material.Metal,
+            Parent = m,
+        })
+    end
+end
+
+-- Gaveta deslizante + Armario de Vidro + Armario de Esconderijo + Cofre
 local function buildDrawerUnit(
     name: string,
     cf: CFrame,
@@ -1134,7 +2000,7 @@ local function buildDrawerUnit(
         Name = "Top",
         Size = Vector3.new(4.2, 0.22, 2.4),
         CFrame = cf * CFrame.new(0, 3.0, 0),
-        Color = Color3.fromRGB(72, 58, 46),
+        Color = WOOD_OLD,
         Material = Enum.Material.WoodPlanks,
         Parent = shell,
     })
@@ -1142,7 +2008,7 @@ local function buildDrawerUnit(
         Name = "Back",
         Size = Vector3.new(4.0, 2.9, 0.18),
         CFrame = cf * CFrame.new(0, 1.45, 1.05),
-        Color = Color3.fromRGB(54, 46, 40),
+        Color = WOOD_DARK,
         Material = Enum.Material.Wood,
         Parent = shell,
     })
@@ -1150,7 +2016,7 @@ local function buildDrawerUnit(
         Name = "SideL",
         Size = Vector3.new(0.2, 2.9, 2.2),
         CFrame = cf * CFrame.new(-1.95, 1.45, 0),
-        Color = Color3.fromRGB(54, 46, 40),
+        Color = WOOD_DARK,
         Material = Enum.Material.Wood,
         Parent = shell,
     })
@@ -1158,7 +2024,7 @@ local function buildDrawerUnit(
         Name = "SideR",
         Size = Vector3.new(0.2, 2.9, 2.2),
         CFrame = cf * CFrame.new(1.95, 1.45, 0),
-        Color = Color3.fromRGB(54, 46, 40),
+        Color = WOOD_DARK,
         Material = Enum.Material.Wood,
         Parent = shell,
     })
@@ -1167,7 +2033,7 @@ local function buildDrawerUnit(
         Name = "SlideBase",
         Size = Vector3.new(3.5, 0.16, 1.85),
         CFrame = cf * CFrame.new(0, 2.15, -0.05),
-        Color = Color3.fromRGB(64, 54, 44),
+        Color = WOOD_DARK,
         Material = Enum.Material.Wood,
         Anchored = true,
         Parent = model,
@@ -1178,7 +2044,7 @@ local function buildDrawerUnit(
         Name = "DrawerFront",
         Size = Vector3.new(3.66, 0.78, 0.16),
         CFrame = slideBase.CFrame * CFrame.new(0, 0.34, -0.98),
-        Color = Color3.fromRGB(80, 64, 52),
+        Color = WOOD_OLD,
         Material = Enum.Material.WoodPlanks,
         Anchored = false,
         Parent = model,
@@ -1189,7 +2055,7 @@ local function buildDrawerUnit(
         Name = "DrawerHandle",
         Size = Vector3.new(0.75, 0.12, 0.18),
         CFrame = drawerFront.CFrame * CFrame.new(0, 0, -0.14),
-        Color = Color3.fromRGB(165, 165, 160),
+        Color = STEEL_BRUSHED,
         Material = Enum.Material.Metal,
         Anchored = false,
         CanCollide = false,
@@ -1203,7 +2069,7 @@ local function buildDrawerUnit(
             Name = "DrawerSide",
             Size = Vector3.new(0.14, 0.62, 1.85),
             CFrame = slideBase.CFrame * CFrame.new(sideX, 0.32, 0),
-            Color = Color3.fromRGB(58, 48, 40),
+            Color = WOOD_DARK,
             Material = Enum.Material.Wood,
             Anchored = false,
             CanCollide = false,
@@ -1226,7 +2092,7 @@ local function buildDrawerUnit(
     lootFolder.Parent = model
 
     if lootKind and lootName then
-        createLootModel(lootKind, lootName, slideBase.CFrame * CFrame.new(0, 0.28, -0.15), lootFolder)
+        createLootModel(lootKind, lootName, slideBase.CFrame * CFrame.new(0, 0.28, -0.15), lootFolder, false)
     end
 
     CollectionService:AddTag(model, "SearchableDrawer")
@@ -1364,48 +2230,10 @@ local function buildGlassMedicineCabinet(
     lootFolder.Name = "HiddenLoot"
     lootFolder.Parent = model
     if lootKind and lootName then
-        createLootModel(lootKind, lootName, cf * CFrame.new(0, 3.85, 0.05), lootFolder)
+        createLootModel(lootKind, lootName, cf * CFrame.new(0, 3.85, 0.05), lootFolder, false)
     end
 
     CollectionService:AddTag(model, "GlassCabinet")
-end
-
-local function buildMeshPropSocket(
-    name: string,
-    category: string,
-    cf: CFrame,
-    size: Vector3,
-    labelColor: Color3
-)
-    local model = Instance.new("Model")
-    model.Name = name
-    model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-    model.Parent = furnitureFolder
-
-    local sock = makePart({
-        Name = "SocketBounds",
-        Size = size,
-        CFrame = cf * CFrame.new(0, size.Y * 0.5, 0),
-        Transparency = 1,
-        CanCollide = false,
-        CanQuery = false,
-        CastShadow = false,
-        Parent = model,
-    })
-    sock:SetAttribute("MeshCategory", category)
-    model.PrimaryPart = sock
-    model:SetAttribute("MeshCategory", category)
-    model:SetAttribute("HasRealMesh", false)
-
-    local placeholder = makePart({
-        Name = "PlaceholderMesh",
-        Size = size * Vector3.new(0.92, 0.85, 0.92),
-        CFrame = cf * CFrame.new(0, size.Y * 0.425, 0),
-        Color = labelColor,
-        Material = Enum.Material.Metal,
-        Parent = model,
-    })
-    placeholder:SetAttribute("IsPlaceholder", true)
 end
 
 local function buildHidingLocker(name: string, cf: CFrame)
@@ -1517,7 +2345,6 @@ local function buildHidingLocker(name: string, cf: CFrame)
     CollectionService:AddTag(model, "HidingSpot")
 end
 
--- Cofre interativo com senha (recompensa: pilha + remedio + bandana!)
 local function buildHorrorSafe(safeId: string, cf: CFrame, codeHint: string)
     local model = Instance.new("Model")
     model.Name = safeId
@@ -1565,7 +2392,6 @@ local function buildHorrorSafe(safeId: string, cf: CFrame, codeHint: string)
     CollectionService:AddTag(model, "HorrorSafe")
 end
 
--- NPCs de Historia (pacientes inofensivos com dicas e corpo articulado completo + dialogo legivel!)
 local function buildStoryPatientNPC(name: string, cf: CFrame, quote: string, phase: number)
     local model = Instance.new("Model")
     model.Name = name
@@ -1589,7 +2415,6 @@ local function buildStoryPatientNPC(name: string, cf: CFrame, quote: string, pha
     })
     model.PrimaryPart = pelvis
 
-    -- Pernas dobradas (sentado no chao contra a parede)
     for _, side in { -1, 1 } do
         makePart({
             Name = "Thigh_" .. tostring(side),
@@ -1624,7 +2449,6 @@ local function buildStoryPatientNPC(name: string, cf: CFrame, quote: string, pha
     })
     createMotor("StoryWaist", pelvis, torso, CFrame.new(0, 0.45, 0), CFrame.new(0, -0.82, 0))
 
-    -- Bracos abracando os joelhos
     for _, side in { -1, 1 } do
         local arm = makePart({
             Name = "Arm_" .. tostring(side),
@@ -1658,7 +2482,6 @@ local function buildStoryPatientNPC(name: string, cf: CFrame, quote: string, pha
     headMesh.Parent = head
     weldTo(torso, head)
 
-    -- Olhos fundos e cabelo baguncado (nao fica uma bola sem rosto!)
     for _, side in { -1, 1 } do
         local eye = makePart({
             Name = "Eye_" .. tostring(side),
@@ -1686,9 +2509,8 @@ local function buildStoryPatientNPC(name: string, cf: CFrame, quote: string, pha
     })
     weldTo(head, hair)
 
-    -- Balao de sussurro legivel (tamanho ajustado ao texto inteiro!)
     local bb = Instance.new("BillboardGui")
-    bb.Size = UDim2.fromOffset(330, 44)
+    bb.Size = UDim2.fromOffset(340, 46)
     bb.StudsOffset = Vector3.new(0, 2.0, 0)
     bb.MaxDistance = 24
     bb.AlwaysOnTop = false
@@ -1697,7 +2519,7 @@ local function buildStoryPatientNPC(name: string, cf: CFrame, quote: string, pha
     local bg = Instance.new("Frame")
     bg.Size = UDim2.fromScale(1, 1)
     bg.BackgroundColor3 = Color3.fromRGB(10, 12, 12)
-    bg.BackgroundTransparency = 0.28
+    bg.BackgroundTransparency = 0.26
     bg.BorderSizePixel = 0
     bg.Parent = bb
     local corner = Instance.new("UICorner")
@@ -1719,208 +2541,262 @@ local function buildStoryPatientNPC(name: string, cf: CFrame, quote: string, pha
 end
 
 -- =============================================================================
--- 7. POPULA OS 3 ANDARES (13 SALAS, GAVETAS, ARMARIOS, COFRES, NPCS, GERADOR)
+-- 7. MOBILIA + ITENS + SANGUE + NPCS NAS 18 SALAS (EQUILIBRADO, ZERO POLUICAO)
 -- =============================================================================
--- --- TERREO (Y = 0) ---
--- SALA 1: RECEPCAO (X: -58..-28, Z: -28..-6)
+
+-- === CORREDOR PRINCIPAL DO TERREO ===
+buildWheelchairProp("Wheelchair_HallW", CFrame.new(-38, Y_GROUND, -4.2) * CFrame.Angles(0, math.rad(125), 0))
+buildWheelchairProp("Wheelchair_HallE", CFrame.new(34, Y_GROUND, 4.2) * CFrame.Angles(0, math.rad(-45), 0))
+addBloodDragTrail(Vector3.new(-36, Y_GROUND + 0.03, -3.5), Vector3.new(-22, Y_GROUND + 0.03, 1.5), 1.6)
+addBloodDragTrail(Vector3.new(26, Y_GROUND + 0.03, -5.0), Vector3.new(38, Y_GROUND + 0.03, 3.0), 1.4)
+addWallBloodSplatter(
+    CFrame.new(-6, Y_GROUND + 5.2, -6.4) * CFrame.Angles(0, math.rad(180), 0),
+    "ELE OUVE VOCÊ RESPIRAR"
+)
+addWallBloodSplatter(CFrame.new(58, Y_GROUND + 5.4, 6.4), "NÃO OLHE PARA TRÁS")
+
+-- SALA 1 (TERREO): RECEPCAO (X: -84..-50, Z: -32..-7)
+buildTable("ReceptionCounter", CFrame.new(-66, Y_GROUND, -22), 14.0, 2.8, 3.2, false)
+buildWaitingBench("Bench_RecW", CFrame.new(-80.5, Y_GROUND, -17) * CFrame.Angles(0, math.rad(-90), 0), 8.0)
+buildWaitingBench("Bench_RecE", CFrame.new(-53.5, Y_GROUND, -20) * CFrame.Angles(0, math.rad(90), 0), 7.0)
+buildChair("Chair_RecTipped", CFrame.new(-61, Y_GROUND, -15), true)
 buildDrawerUnit(
     "Desk_Recepcao",
-    CFrame.new(-42, Y_GROUND, -18) * CFrame.Angles(0, math.rad(180), 0),
+    CFrame.new(-74, Y_GROUND, -29.8) * CFrame.Angles(0, math.rad(180), 0),
     "ReceptionDesk",
     "Battery",
-    "Battery_Rec"
-)
-buildMeshPropSocket(
-    "Wheelchair_Recepcao",
-    "Wheelchair",
-    CFrame.new(-34, Y_GROUND, -12) * CFrame.Angles(0, math.rad(-140), 0),
-    Vector3.new(2.6, 3.4, 3.1),
-    Color3.fromRGB(58, 60, 60)
+    "Battery_1"
 )
 buildStoryPatientNPC(
     "Patient_Recepcao",
-    CFrame.new(-54, Y_GROUND, -22) * CFrame.Angles(0, math.rad(145), 0),
-    '"Encontre 3 Fusíveis nas gavetas e ligue o Gerador no Porão (escada no fim do corredor)!"',
+    CFrame.new(-80, Y_GROUND, -28) * CFrame.Angles(0, math.rad(145), 0),
+    '"Encontre os 5 Fusíveis nos 3 andares e religue o Gerador no Porão para abrir o Portão!"',
     0.0
 )
 
--- SALA 2: ENFERMARIA (X: -28..0, Z: -28..-6)
-buildMeshPropSocket(
+-- SALA 2 (TERREO): ENFERMARIA (X: -50..-16, Z: -32..-7)
+buildHospitalBed(
     "Gurney_Enf1",
-    "HospitalGurney",
-    CFrame.new(-22, Y_GROUND, -22) * CFrame.Angles(0, math.rad(90), 0),
-    Vector3.new(3.4, 3.1, 7.2),
-    Color3.fromRGB(128, 132, 128)
+    CFrame.new(-44, Y_GROUND, -24) * CFrame.Angles(0, math.rad(90), 0),
+    true,
+    true
 )
-buildMeshPropSocket(
+buildHospitalBed(
     "Gurney_Enf2",
-    "HospitalGurney",
-    CFrame.new(-22, Y_GROUND, -14) * CFrame.Angles(0, math.rad(90), 0),
-    Vector3.new(3.4, 3.1, 7.2),
-    Color3.fromRGB(128, 132, 128)
+    CFrame.new(-44, Y_GROUND, -14) * CFrame.Angles(0, math.rad(90), 0),
+    false,
+    false
 )
-buildMeshPropSocket(
+buildHospitalBed(
     "Gurney_Enf3",
-    "HospitalGurney",
-    CFrame.new(-6, Y_GROUND, -21) * CFrame.Angles(0, math.rad(180), 0),
-    Vector3.new(3.4, 3.1, 7.2),
-    Color3.fromRGB(128, 132, 128)
+    CFrame.new(-22, Y_GROUND, -24) * CFrame.Angles(0, math.rad(180), 0),
+    true,
+    true
 )
 buildDrawerUnit(
     "Nightstand_Enf1",
-    CFrame.new(-14, Y_GROUND, -26.0) * CFrame.Angles(0, math.rad(180), 0),
+    CFrame.new(-33, Y_GROUND, -30.0) * CFrame.Angles(0, math.rad(180), 0),
     "HospitalNightstand",
     "Fuse",
     "Fuse_1"
 )
 buildGlassMedicineCabinet(
     "GlassCab_Enf1",
-    CFrame.new(-1.8, Y_GROUND, -15) * CFrame.Angles(0, math.rad(90), 0),
+    CFrame.new(-17.8, Y_GROUND, -15) * CFrame.Angles(0, math.rad(90), 0),
     "Bandage",
     "Bandage_1"
 )
-buildHidingLocker("Locker_Enf", CFrame.new(-25.8, Y_GROUND, -8.5) * CFrame.Angles(0, math.rad(-90), 0))
+buildHidingLocker("Locker_Enf", CFrame.new(-47.8, Y_GROUND, -9.5) * CFrame.Angles(0, math.rad(-90), 0))
 
--- SALA 3: FARMACIA (X: 0..28, Z: -28..-6)
+-- SALA 3 (TERREO): FARMACIA (X: -16..16, Z: -32..-7)
+buildTable("PharmCounter", CFrame.new(0, Y_GROUND, -18), 12.0, 2.4, 3.1, true)
 buildGlassMedicineCabinet(
     "GlassCab_Farm1",
-    CFrame.new(8, Y_GROUND, -26.2) * CFrame.Angles(0, math.rad(180), 0),
+    CFrame.new(-8, Y_GROUND, -30.2) * CFrame.Angles(0, math.rad(180), 0),
     "Medicine",
     "Medicine_1"
 )
 buildGlassMedicineCabinet(
     "GlassCab_Farm2",
-    CFrame.new(18, Y_GROUND, -26.2) * CFrame.Angles(0, math.rad(180), 0),
+    CFrame.new(8, Y_GROUND, -30.2) * CFrame.Angles(0, math.rad(180), 0),
     "Bandage",
     "Bandage_2"
 )
+buildDetailedShelf("Shelf_Farm", CFrame.new(-14.0, Y_GROUND, -22) * CFrame.Angles(0, math.rad(-90), 0), 6.0)
 buildDrawerUnit(
     "Desk_Farm",
-    CFrame.new(25.5, Y_GROUND, -16) * CFrame.Angles(0, math.rad(90), 0),
+    CFrame.new(13.6, Y_GROUND, -18) * CFrame.Angles(0, math.rad(90), 0),
     "MedicalDesk",
-    "Battery",
-    "Battery_1"
-)
-buildHidingLocker("Locker_Farm", CFrame.new(2.4, Y_GROUND, -16) * CFrame.Angles(0, math.rad(-90), 0))
-
--- SALA 4: SEGURANCA (X: 28..58, Z: -28..-6)
-buildDrawerUnit(
-    "Desk_Security",
-    CFrame.new(42, Y_GROUND, -25.0) * CFrame.Angles(0, math.rad(180), 0),
-    "SecurityDesk",
     "Battery",
     "Battery_2"
 )
-buildHorrorSafe(
-    "Safe_Gatehouse",
-    CFrame.new(54.5, Y_GROUND, -24.5) * CFrame.Angles(0, math.rad(90), 0),
-    "Dica: o paciente no Bloco de Isolamento sussurra os 4 dígitos (0419)."
-)
-buildMeshPropSocket(
-    "Shelf_Sec",
-    "MetalShelf",
-    CFrame.new(30.4, Y_GROUND, -18) * CFrame.Angles(0, math.rad(-90), 0),
-    Vector3.new(4.6, 7.2, 2.0),
-    Color3.fromRGB(64, 68, 66)
-)
-buildHidingLocker("Locker_Sec", CFrame.new(55.6, Y_GROUND, -10) * CFrame.Angles(0, math.rad(90), 0))
+buildHidingLocker("Locker_Farm", CFrame.new(-13.8, Y_GROUND, -11) * CFrame.Angles(0, math.rad(-90), 0))
 
--- SALA 5: ISOLAMENTO (X: -48..-16, Z: 6..34)
-buildMeshPropSocket(
-    "Gurney_Iso1",
-    "HospitalGurney",
-    CFrame.new(-42, Y_GROUND, 27),
-    Vector3.new(3.4, 3.1, 7.2),
-    Color3.fromRGB(122, 126, 122)
+-- SALA 4 (TERREO): LABORATORIO / ELETROCHOQUE (X: 16..50, Z: -32..-7)
+buildElectroshockChair(CFrame.new(33, Y_GROUND, -20) * CFrame.Angles(0, math.rad(180), 0))
+buildTable(
+    "LabBenchW",
+    CFrame.new(20, Y_GROUND, -22) * CFrame.Angles(0, math.rad(90), 0),
+    9.0,
+    2.4,
+    3.0,
+    true
 )
 buildDrawerUnit(
-    "Nightstand_Iso",
-    CFrame.new(-30, Y_GROUND, 31.8),
-    "HospitalNightstand",
-    "Battery",
-    "Battery_3"
+    "Desk_Electro",
+    CFrame.new(47.6, Y_GROUND, -24) * CFrame.Angles(0, math.rad(90), 0),
+    "MedicalDesk",
+    "Fuse",
+    "Fuse_4"
 )
 buildGlassMedicineCabinet(
-    "GlassCab_Iso",
-    CFrame.new(-18.0, Y_GROUND, 18) * CFrame.Angles(0, math.rad(90), 0),
+    "GlassCab_Electro",
+    CFrame.new(47.6, Y_GROUND, -14) * CFrame.Angles(0, math.rad(90), 0),
     "Medicine",
     "Medicine_2"
 )
-buildHidingLocker("Locker_Iso", CFrame.new(-45.8, Y_GROUND, 14) * CFrame.Angles(0, math.rad(-90), 0))
+buildHidingLocker("Locker_Electro", CFrame.new(18.4, Y_GROUND, -10.5) * CFrame.Angles(0, math.rad(-90), 0))
+addWallBloodSplatter(
+    CFrame.new(33, Y_GROUND + 5.0, -31.4) * CFrame.Angles(0, math.rad(180), 0),
+    "ME TIRE DAQUI"
+)
 buildStoryPatientNPC(
-    "Patient_Isolamento",
-    CFrame.new(-21, Y_GROUND, 30) * CFrame.Angles(0, math.rad(-25), 0),
-    '"A senha do cofre da Segurança é 0419... Ele chama a gente de porquinho!"',
-    1.7
+    "Patient_Electro",
+    CFrame.new(23, Y_GROUND, -29) * CFrame.Angles(0, math.rad(160), 0),
+    '"Eles esconderam remédios no Cofre do Necrotério lá no Porão... a senha é 6614!"',
+    0.9
 )
 
--- SALA 6: REFEITORIO (X: -16..16, Z: 6..34)
-buildDrawerUnit("Desk_Refeitorio", CFrame.new(0, Y_GROUND, 31.5), "OfficeDesk", nil, nil)
-buildMeshPropSocket(
-    "Shelf_Ref1",
-    "MetalShelf",
-    CFrame.new(-13.8, Y_GROUND, 20) * CFrame.Angles(0, math.rad(-90), 0),
-    Vector3.new(5.0, 7.2, 2.0),
-    Color3.fromRGB(64, 68, 66)
+-- SALA 5 (TERREO): SEGURANCA (X: 50..84, Z: -32..-7)
+buildTable("SecMonitorDesk", CFrame.new(67, Y_GROUND, -28.5), 14.0, 2.8, 3.0, false)
+buildChair("Chair_Sec1", CFrame.new(64, Y_GROUND, -25.2) * CFrame.Angles(0, math.rad(195), 0), false)
+buildChair("Chair_Sec2", CFrame.new(71, Y_GROUND, -24.5), true)
+buildDrawerUnit(
+    "Desk_Security",
+    CFrame.new(56, Y_GROUND, -29.8) * CFrame.Angles(0, math.rad(180), 0),
+    "SecurityDesk",
+    "Battery",
+    "Battery_3"
 )
-buildHidingLocker("Locker_Ref", CFrame.new(13.8, Y_GROUND, 14) * CFrame.Angles(0, math.rad(90), 0))
+buildHorrorSafe(
+    "GatehouseSafe",
+    CFrame.new(80.5, Y_GROUND, -26.5) * CFrame.Angles(0, math.rad(90), 0),
+    "Dica: o paciente no Bloco de Isolamento sabe a senha (0419)."
+)
+buildDetailedShelf("Shelf_Sec", CFrame.new(52.4, Y_GROUND, -18) * CFrame.Angles(0, math.rad(-90), 0), 5.6)
+buildHidingLocker("Locker_Sec", CFrame.new(81.6, Y_GROUND, -11) * CFrame.Angles(0, math.rad(90), 0))
 
--- SALA 7: ARQUIVOS (X: 16..48, Z: 6..34)
-buildDrawerUnit("Desk_Arq", CFrame.new(32, Y_GROUND, 31.5), "FilingCabinet", nil, nil)
-buildMeshPropSocket(
-    "Shelf_Arq1",
-    "MetalShelf",
-    CFrame.new(18.2, Y_GROUND, 20) * CFrame.Angles(0, math.rad(-90), 0),
-    Vector3.new(5.0, 7.2, 2.0),
-    Color3.fromRGB(64, 68, 66)
-)
-buildMeshPropSocket(
-    "Shelf_Arq2",
-    "MetalShelf",
-    CFrame.new(45.8, Y_GROUND, 20) * CFrame.Angles(0, math.rad(90), 0),
-    Vector3.new(5.0, 7.2, 2.0),
-    Color3.fromRGB(64, 68, 66)
-)
-buildMeshPropSocket(
-    "Wheelchair_Corridor",
-    "Wheelchair",
-    CFrame.new(10, Y_GROUND, 3.2) * CFrame.Angles(0, math.rad(35), 0),
-    Vector3.new(2.6, 3.4, 3.1),
-    Color3.fromRGB(58, 60, 60)
-)
-buildHidingLocker("Locker_Arq", CFrame.new(45.8, Y_GROUND, 11) * CFrame.Angles(0, math.rad(90), 0))
-
--- --- PORAO / CALDEIRAS (Y = -12) ---
--- SALA 8: NECROTERIO (X: -58..-20, Z: -28..22)
-buildMeshPropSocket(
-    "Gurney_Morgue1",
-    "HospitalGurney",
-    CFrame.new(-46, Y_BASEMENT, -12),
-    Vector3.new(3.4, 3.1, 7.2),
-    Color3.fromRGB(130, 136, 136)
-)
-buildMeshPropSocket(
-    "Gurney_Morgue2",
-    "HospitalGurney",
-    CFrame.new(-32, Y_BASEMENT, -12),
-    Vector3.new(3.4, 3.1, 7.2),
-    Color3.fromRGB(130, 136, 136)
+-- SALA 6 (TERREO): BLOCO DE CELAS / ISOLAMENTO (X: -74..-36, Z: 7..40)
+buildCellBars("CellBars_1", Vector3.new(-73, 0, 22), 14.0, Y_GROUND)
+buildCellBars("CellBars_2", Vector3.new(-52, 0, 22), 14.0, Y_GROUND)
+buildHospitalBed("Bed_Cell1", CFrame.new(-68, Y_GROUND, 33), true, false)
+buildHospitalBed("Bed_Cell2", CFrame.new(-44, Y_GROUND, 33), false, false)
+buildDrawerUnit(
+    "Nightstand_Iso",
+    CFrame.new(-56, Y_GROUND, 37.8),
+    "HospitalNightstand",
+    "Battery",
+    "Battery_4"
 )
 buildGlassMedicineCabinet(
-    "GlassCab_Morgue",
-    CFrame.new(-55.6, Y_BASEMENT, 4) * CFrame.Angles(0, math.rad(-90), 0),
+    "GlassCab_Iso",
+    CFrame.new(-38.0, Y_GROUND, 16) * CFrame.Angles(0, math.rad(90), 0),
     "Bandage",
     "Bandage_3"
 )
-buildHidingLocker("Locker_Morgue", CFrame.new(-55.6, Y_BASEMENT, 16) * CFrame.Angles(0, math.rad(-90), 0))
+buildHidingLocker("Locker_Iso", CFrame.new(-71.8, Y_GROUND, 13) * CFrame.Angles(0, math.rad(-90), 0))
+buildStoryPatientNPC(
+    "Patient_Isolamento",
+    CFrame.new(-48, Y_GROUND, 36) * CFrame.Angles(0, math.rad(-20), 0),
+    '"A senha do cofre da Segurança é 0419... Cuidado, o Gordão chama a gente de porquinho!"',
+    1.7
+)
+
+-- SALA 7 (TERREO): REFEITORIO (X: -36..0, Z: 7..40)
+buildTable("DiningTable1", CFrame.new(-24, Y_GROUND, 20), 11.0, 3.4, 2.8, false)
+buildTable(
+    "DiningTable2",
+    CFrame.new(-10, Y_GROUND, 29) * CFrame.Angles(0, math.rad(14), 0),
+    11.0,
+    3.4,
+    2.8,
+    false
+)
+buildChair("Chair_Ref1", CFrame.new(-26, Y_GROUND, 17.0), false)
+buildChair("Chair_Ref2", CFrame.new(-20, Y_GROUND, 23.0) * CFrame.Angles(0, math.rad(180), 0), false)
+buildChair("Chair_Ref3", CFrame.new(-13, Y_GROUND, 25.5), true)
+buildDrawerUnit(
+    "Desk_Refeitorio",
+    CFrame.new(-33.5, Y_GROUND, 34) * CFrame.Angles(0, math.rad(-90), 0),
+    "OfficeDesk",
+    "Battery",
+    "Battery_5"
+)
+buildHidingLocker("Locker_Ref", CFrame.new(-2.2, Y_GROUND, 14) * CFrame.Angles(0, math.rad(90), 0))
+addBloodPool(Vector3.new(-22, Y_GROUND + 0.03, 21), 2.8, 2.1, false)
+
+-- SALA 8 (TERREO): LAVANDERIA / DEPOSITO (X: 0..36, Z: 7..40)
+buildDetailedShelf("Shelf_Lav1", CFrame.new(2.2, Y_GROUND, 24) * CFrame.Angles(0, math.rad(-90), 0), 6.5)
+buildDetailedShelf("Shelf_Lav2", CFrame.new(33.8, Y_GROUND, 24) * CFrame.Angles(0, math.rad(90), 0), 6.5)
+buildTable("LaundryFoldTable", CFrame.new(18, Y_GROUND, 24), 9.0, 3.2, 3.0, true)
+buildDrawerUnit(
+    "Desk_Lavanderia",
+    CFrame.new(18, Y_GROUND, 37.8),
+    "IndustrialWorkbench",
+    "Medicine",
+    "Medicine_3"
+)
+buildHidingLocker("Locker_Lav", CFrame.new(33.8, Y_GROUND, 13) * CFrame.Angles(0, math.rad(90), 0))
+
+-- SALA 9 (TERREO): ARQUIVOS (X: 36..74, Z: 7..40)
+buildDetailedShelf("Shelf_Arq1", CFrame.new(38.2, Y_GROUND, 22) * CFrame.Angles(0, math.rad(-90), 0), 7.0)
+buildDetailedShelf("Shelf_Arq2", CFrame.new(71.8, Y_GROUND, 22) * CFrame.Angles(0, math.rad(90), 0), 7.0)
+buildTable("ArqStudyTable", CFrame.new(55, Y_GROUND, 24), 8.0, 3.0, 2.9, false)
+buildChair("Chair_Arq1", CFrame.new(55, Y_GROUND, 21.0), false)
+buildDrawerUnit("Desk_Arq", CFrame.new(55, Y_GROUND, 37.8), "FilingCabinet", "Battery", "Battery_6")
+buildHidingLocker("Locker_Arq", CFrame.new(71.8, Y_GROUND, 12) * CFrame.Angles(0, math.rad(90), 0))
+
+-- === PORAO / SUBSOLO (Y = -12) ===
+addBloodDragTrail(Vector3.new(68, Y_BASEMENT + 0.03, 33), Vector3.new(38, Y_BASEMENT + 0.03, 31), 1.5)
+addWallBloodSplatter(CFrame.new(-18, Y_BASEMENT + 5.0, 39.4), "SUBA A ESCADA VERDE")
+
+-- SALA 10 (PORAO): NECROTERIO (X: -84..-42, Z: -32..26)
+buildMorgueFreezerWall(CFrame.new(-63, Y_BASEMENT, -30.2) * CFrame.Angles(0, math.rad(180), 0))
+buildAutopsyTable("Autopsy_1", CFrame.new(-74, Y_BASEMENT, -10), true)
+buildAutopsyTable("Autopsy_2", CFrame.new(-60, Y_BASEMENT, -10), true)
+buildAutopsyTable("Autopsy_3", CFrame.new(-49, Y_BASEMENT, 6) * CFrame.Angles(0, math.rad(90), 0), false)
+buildHorrorSafe(
+    "MorgueSafe",
+    CFrame.new(-80.5, Y_BASEMENT, -18) * CFrame.Angles(0, math.rad(-90), 0),
+    "Dica: o paciente na Sala de Eletrochoque no Térreo sabe a senha (6614)."
+)
+buildGlassMedicineCabinet(
+    "GlassCab_Morgue",
+    CFrame.new(-81.6, Y_BASEMENT, 4) * CFrame.Angles(0, math.rad(-90), 0),
+    "Bandage",
+    "Bandage_4"
+)
+buildHidingLocker("Locker_Morgue", CFrame.new(-81.6, Y_BASEMENT, 18) * CFrame.Angles(0, math.rad(-90), 0))
 buildStoryPatientNPC(
     "Patient_Necroterio",
-    CFrame.new(-26, Y_BASEMENT, -22) * CFrame.Angles(0, math.rad(165), 0),
-    '"Suba a escada verde para voltar ao Térreo! E no 2º Andar o cofre do Diretor é 1973..."',
+    CFrame.new(-46, Y_BASEMENT, -24) * CFrame.Angles(0, math.rad(155), 0),
+    '"Siga a placa verde no corredor para subir ao Térreo! E o cofre do Diretor no 2º Andar é 1973!"',
     3.1
 )
 
--- SALA 9: GERADOR PRINCIPAL (X: -20..14, Z: -28..22)
+-- SALA 11 (PORAO): OFICINA / MANUTENCAO (X: -42..-6, Z: -32..26)
+buildTable("ShopBench1", CFrame.new(-24, Y_BASEMENT, -28), 14.0, 3.0, 3.1, true)
+buildDetailedShelf("Shelf_Shop", CFrame.new(-39.6, Y_BASEMENT, 8) * CFrame.Angles(0, math.rad(-90), 0), 6.5)
+buildDrawerUnit(
+    "Workbench_Shop",
+    CFrame.new(-8.4, Y_BASEMENT, 10) * CFrame.Angles(0, math.rad(90), 0),
+    "IndustrialWorkbench",
+    "Battery",
+    "Battery_7"
+)
+buildHidingLocker("Locker_Shop", CFrame.new(-39.6, Y_BASEMENT, 20) * CFrame.Angles(0, math.rad(-90), 0))
+
+-- SALA 12 (PORAO): GERADOR PRINCIPAL (X: -6..34, Z: -32..26)
 local genModel = Instance.new("Model")
 genModel.Name = "MainGenerator"
 genModel.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
@@ -1930,8 +2806,8 @@ genModel:SetAttribute("HasRealMesh", false)
 
 local genSock = makePart({
     Name = "SocketBounds",
-    Size = Vector3.new(7.4, 5.2, 4.4),
-    CFrame = CFrame.new(-4, Y_BASEMENT + 2.6, -4),
+    Size = Vector3.new(9.0, 5.4, 4.8),
+    CFrame = CFrame.new(14, Y_BASEMENT + 2.7, -8),
     Transparency = 1,
     CanCollide = false,
     CanQuery = false,
@@ -1942,20 +2818,21 @@ genSock:SetAttribute("MeshCategory", "DieselGenerator")
 
 local genBody = makePart({
     Name = "GeneratorBody",
-    Size = Vector3.new(6.8, 4.4, 3.8),
-    CFrame = CFrame.new(-4, Y_BASEMENT + 2.2, -4),
-    Color = Color3.fromRGB(62, 70, 65),
+    Size = Vector3.new(8.2, 4.4, 4.0),
+    CFrame = CFrame.new(14, Y_BASEMENT + 2.2, -8),
+    Color = Color3.fromRGB(58, 68, 62),
     Material = Enum.Material.Metal,
     Parent = genModel,
 })
 genModel.PrimaryPart = genBody
 
-for i = 1, 3 do
+-- 5 LEDs (um para cada um dos 5 Fusiveis!)
+for i = 1, 5 do
     makePart({
         Name = "FuseLED_" .. tostring(i),
         Size = Vector3.new(0.42, 0.42, 0.18),
-        CFrame = genBody.CFrame * CFrame.new(-1.1 + (i - 1) * 1.1, 0.9, 1.98),
-        Color = Color3.fromRGB(220, 35, 35),
+        CFrame = genBody.CFrame * CFrame.new(-2.4 + (i - 1) * 1.2, 0.95, 2.08),
+        Color = Color3.fromRGB(225, 35, 35),
         Material = Enum.Material.Neon,
         CanCollide = false,
         Parent = genModel,
@@ -1964,116 +2841,152 @@ end
 
 local genPrompt = Instance.new("ProximityPrompt")
 genPrompt.ActionText = "Instalar Fusível"
-genPrompt.ObjectText = "Gerador Principal"
-genPrompt.HoldDuration = 3.5
-genPrompt.MaxActivationDistance = 10.0
+genPrompt.ObjectText = "Gerador Principal (5 Fusíveis)"
+genPrompt.HoldDuration = 3.2
+genPrompt.MaxActivationDistance = 10.5
 genPrompt.RequiresLineOfSight = false
 genPrompt.Parent = genBody
 CollectionService:AddTag(genModel, "Generator")
 
 buildDrawerUnit(
     "Workbench_Gen",
-    CFrame.new(-17.8, Y_BASEMENT, 10) * CFrame.Angles(0, math.rad(-90), 0),
+    CFrame.new(-3.6, Y_BASEMENT, 12) * CFrame.Angles(0, math.rad(-90), 0),
     "IndustrialWorkbench",
-    nil,
-    nil
+    "Medicine",
+    "Medicine_4"
 )
-buildHidingLocker("Locker_Gen", CFrame.new(11.6, Y_BASEMENT, -16) * CFrame.Angles(0, math.rad(90), 0))
+buildHidingLocker("Locker_Gen", CFrame.new(31.6, Y_BASEMENT, -22) * CFrame.Angles(0, math.rad(90), 0))
 
--- SALA 10: CALDEIRAS (X: 14..48, Z: -28..22)
-buildMeshPropSocket(
-    "Boiler_1",
-    "IndustrialBoiler",
-    CFrame.new(24, Y_BASEMENT, -16),
-    Vector3.new(6.0, 8.6, 5.2),
-    Color3.fromRGB(64, 56, 52)
-)
-buildMeshPropSocket(
-    "Boiler_2",
-    "IndustrialBoiler",
-    CFrame.new(38, Y_BASEMENT, -16),
-    Vector3.new(6.0, 8.6, 5.2),
-    Color3.fromRGB(64, 56, 52)
-)
+-- SALA 13 (PORAO): CALDEIRAS (X: 34..74, Z: -32..26)
+buildIndustrialBoiler("Boiler_1", CFrame.new(44, Y_BASEMENT, -20))
+buildIndustrialBoiler("Boiler_2", CFrame.new(56, Y_BASEMENT, -20))
+buildIndustrialBoiler("Boiler_3", CFrame.new(66, Y_BASEMENT, -10))
 buildDrawerUnit(
     "Workbench_Boiler",
-    CFrame.new(45.5, Y_BASEMENT, 4) * CFrame.Angles(0, math.rad(90), 0),
+    CFrame.new(71.5, Y_BASEMENT, 10) * CFrame.Angles(0, math.rad(90), 0),
     "IndustrialWorkbench",
     "Fuse",
     "Fuse_2"
 )
-buildHidingLocker("Locker_Boiler", CFrame.new(16.4, Y_BASEMENT, 14) * CFrame.Angles(0, math.rad(-90), 0))
+buildHidingLocker("Locker_Boiler", CFrame.new(36.4, Y_BASEMENT, 16) * CFrame.Angles(0, math.rad(-90), 0))
 
--- --- 2o ANDAR — ALA PSIQUIATRICA SUPERIOR (Y = +12) ---
--- SALA 11: SALA DO DIRETOR (X: -58..-16, Z: -28..22)
+-- === 2o ANDAR — ALA PSIQUIATRICA SUPERIOR (Y = +12) ===
+buildWheelchairProp(
+    "Wheelchair_UpperHall",
+    CFrame.new(6, Y_UPPER, 30.5) * CFrame.Angles(0, math.rad(-120), 0)
+)
+addBloodDragTrail(Vector3.new(-26, Y_UPPER + 0.03, 24), Vector3.new(-8, Y_UPPER + 0.03, 33), 1.5)
+
+-- SALA 14 (2o ANDAR): SALA DO DIRETOR (X: -84..-44, Z: -32..26)
+buildTable("DirectorDesk", CFrame.new(-64, Y_UPPER, -16), 9.5, 3.6, 3.0, false)
+buildChair("Chair_Director", CFrame.new(-64, Y_UPPER, -19.5) * CFrame.Angles(0, math.rad(165), 0), false)
+buildWaitingBench("DirectorSofa", CFrame.new(-80.5, Y_UPPER, 6) * CFrame.Angles(0, math.rad(-90), 0), 8.5)
+buildDetailedShelf("Shelf_Dir1", CFrame.new(-46.4, Y_UPPER, -18) * CFrame.Angles(0, math.rad(90), 0), 7.0)
 buildDrawerUnit(
     "Desk_Director",
-    CFrame.new(-38, Y_UPPER, -16) * CFrame.Angles(0, math.rad(180), 0),
+    CFrame.new(-64, Y_UPPER, -29.8) * CFrame.Angles(0, math.rad(180), 0),
     "OfficeDesk",
     "Battery",
-    "Battery_4"
+    "Battery_8"
 )
 buildHorrorSafe(
-    "Safe_Director",
-    CFrame.new(-54.5, Y_UPPER, -22) * CFrame.Angles(0, math.rad(-90), 0),
+    "DirectorSafe",
+    CFrame.new(-80.5, Y_UPPER, -24) * CFrame.Angles(0, math.rad(-90), 0),
     "Dica: o paciente no Necrotério do Porão sabe a senha (1973)."
 )
-buildMeshPropSocket(
-    "Shelf_Dir",
-    "MetalShelf",
-    CFrame.new(-18.2, Y_UPPER, -14) * CFrame.Angles(0, math.rad(90), 0),
-    Vector3.new(5.0, 7.2, 2.0),
-    Color3.fromRGB(64, 68, 66)
-)
-buildHidingLocker("Locker_Dir", CFrame.new(-55.6, Y_UPPER, 2) * CFrame.Angles(0, math.rad(-90), 0))
+buildHidingLocker("Locker_Dir", CFrame.new(-81.6, Y_UPPER, 18) * CFrame.Angles(0, math.rad(-90), 0))
 
--- SALA 12: CIRURGIA / ELETROCHOQUE (X: -16..20, Z: -28..22)
-buildMeshPropSocket(
-    "Gurney_Surg1",
-    "HospitalGurney",
-    CFrame.new(-2, Y_UPPER, -12),
-    Vector3.new(3.4, 3.1, 7.2),
-    Color3.fromRGB(132, 136, 132)
+-- SALA 15 (2o ANDAR): SALA DE CIRURGIA (X: -44..-8, Z: -32..26)
+buildHospitalBed("OperatingTable_1", CFrame.new(-26, Y_UPPER, -8), true, true)
+buildHospitalBed(
+    "OperatingTable_2",
+    CFrame.new(-36, Y_UPPER, 10) * CFrame.Angles(0, math.rad(90), 0),
+    true,
+    false
 )
+buildTable("SurgInstrumentCart", CFrame.new(-18, Y_UPPER, -8), 4.5, 2.2, 3.0, true)
 buildDrawerUnit(
     "Desk_Surg",
-    CFrame.new(8, Y_UPPER, -25.8) * CFrame.Angles(0, math.rad(180), 0),
+    CFrame.new(-20, Y_UPPER, -29.8) * CFrame.Angles(0, math.rad(180), 0),
     "MedicalDesk",
     "Fuse",
     "Fuse_3"
 )
 buildGlassMedicineCabinet(
     "GlassCab_Surg",
-    CFrame.new(-13.8, Y_UPPER, 6) * CFrame.Angles(0, math.rad(-90), 0),
-    "Medicine",
-    "Medicine_3"
+    CFrame.new(-10.2, Y_UPPER, 10) * CFrame.Angles(0, math.rad(90), 0),
+    "Bandage",
+    "Bandage_5"
 )
-buildHidingLocker("Locker_Surg", CFrame.new(17.6, Y_UPPER, 14) * CFrame.Angles(0, math.rad(90), 0))
+buildHidingLocker("Locker_Surg", CFrame.new(-41.8, Y_UPPER, -22) * CFrame.Angles(0, math.rad(-90), 0))
+addWallBloodSplatter(
+    CFrame.new(-26, Y_UPPER + 5.2, -31.4) * CFrame.Angles(0, math.rad(180), 0),
+    "DOUTOR TRAGER"
+)
 
--- SALA 13: CAPELA / ALTAR OCULTISTA (X: 20..58, Z: -28..22)
-buildMeshPropSocket(
-    "Altar_Capela",
-    "MetalShelf",
-    CFrame.new(40, Y_UPPER, -20),
-    Vector3.new(6.0, 3.8, 3.2),
-    Color3.fromRGB(58, 38, 38)
+-- SALA 16 (2o ANDAR): TERAPIA / OBSERVACAO (X: -8..24, Z: -32..26)
+-- Circulo de cadeiras de terapia (duas tombadas!)
+buildChair("TherapyChair1", CFrame.new(8, Y_UPPER, -14) * CFrame.Angles(0, math.rad(180), 0), false)
+buildChair("TherapyChair2", CFrame.new(15, Y_UPPER, -8) * CFrame.Angles(0, math.rad(90), 0), true)
+buildChair("TherapyChair3", CFrame.new(8, Y_UPPER, 2), false)
+buildChair("TherapyChair4", CFrame.new(1, Y_UPPER, -8) * CFrame.Angles(0, math.rad(-90), 0), false)
+buildChair("TherapyChair5", CFrame.new(13, Y_UPPER, -1) * CFrame.Angles(0, math.rad(35), 0), true)
+buildGlassMedicineCabinet(
+    "GlassCab_Terapia",
+    CFrame.new(-5.8, Y_UPPER, 10) * CFrame.Angles(0, math.rad(-90), 0),
+    "Medicine",
+    "Medicine_5"
 )
+buildHidingLocker("Locker_Terapia", CFrame.new(-5.8, Y_UPPER, -22) * CFrame.Angles(0, math.rad(-90), 0))
+
+-- SALA 17 (2o ANDAR): CAPELA / ALTAR OCULTISTA (X: 24..54, Z: -32..26)
+buildOccultAltar(CFrame.new(39, Y_UPPER, -24))
+buildChurchPew("Pew_1", CFrame.new(39, Y_UPPER, -10))
+buildChurchPew("Pew_2", CFrame.new(39, Y_UPPER, -2) * CFrame.Angles(0, math.rad(7), 0))
+buildChurchPew("Pew_3", CFrame.new(39, Y_UPPER, 8))
 addWallSign(
     archFolder,
-    CFrame.new(40, Y_UPPER + 7.2, -27.3) * CFrame.Angles(0, math.rad(180), 0),
-    10.0,
+    CFrame.new(39, Y_UPPER + 7.2, -31.3) * CFrame.Angles(0, math.rad(180), 0),
+    11.0,
     "⛧ O WALRIDER DESPERTA COM A ENERGIA ⛧",
     Color3.fromRGB(220, 45, 45)
 )
-buildHidingLocker("Locker_Capela", CFrame.new(55.6, Y_UPPER, 12) * CFrame.Angles(0, math.rad(90), 0))
+addBloodPool(Vector3.new(39, Y_UPPER + 0.03, -18), 3.6, 2.6, true)
+buildHidingLocker("Locker_Capela", CFrame.new(51.6, Y_UPPER, 16) * CFrame.Angles(0, math.rad(90), 0))
 buildStoryPatientNPC(
     "Patient_Capela",
-    CFrame.new(52, Y_UPPER, -14) * CFrame.Angles(0, math.rad(90), 0),
-    '"Quando ligar os 3 fusíveis no Gerador, o Walrider acorda... só dá pra ver ele pela câmera!"',
+    CFrame.new(28, Y_UPPER, -22) * CFrame.Angles(0, math.rad(-140), 0),
+    '"Quando os 5 fusíveis ligarem o Gerador, o Walrider desperta! Só dá pra ver ele pela câmera!"',
     4.6
 )
 
--- PORTAO DE SAIDA NO FIM LESTE DO CORREDOR TERREO (X = +57.2, Z = 0)
+-- SALA 18 (2o ANDAR): DORMITORIO MASCULINO (X: 54..84, Z: -32..26)
+buildHospitalBed("DormBed_1", CFrame.new(78, Y_UPPER, -24) * CFrame.Angles(0, math.rad(-90), 0), false, false)
+buildHospitalBed("DormBed_2", CFrame.new(78, Y_UPPER, -12) * CFrame.Angles(0, math.rad(-90), 0), true, false)
+buildHospitalBed("DormBed_3", CFrame.new(78, Y_UPPER, 4) * CFrame.Angles(0, math.rad(-90), 0), false, false)
+buildDrawerUnit(
+    "Nightstand_Dorm",
+    CFrame.new(64, Y_UPPER, -29.8) * CFrame.Angles(0, math.rad(180), 0),
+    "HospitalNightstand",
+    "Fuse",
+    "Fuse_5"
+)
+buildGlassMedicineCabinet(
+    "GlassCab_Dorm",
+    CFrame.new(56.4, Y_UPPER, 14) * CFrame.Angles(0, math.rad(-90), 0),
+    "Bandage",
+    "Bandage_6"
+)
+buildDrawerUnit(
+    "Desk_Dorm",
+    CFrame.new(81.5, Y_UPPER, 16) * CFrame.Angles(0, math.rad(90), 0),
+    "OfficeDesk",
+    "Medicine",
+    "Medicine_6"
+)
+buildHidingLocker("Locker_Dorm", CFrame.new(56.4, Y_UPPER, -22) * CFrame.Angles(0, math.rad(-90), 0))
+
+-- PORTAO DE SAIDA NO FIM LESTE DO CORREDOR DO TERREO (X = +83.2, Z = 0)
 local exitModel = Instance.new("Model")
 exitModel.Name = "ExitGateDoor"
 exitModel.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
@@ -2081,16 +2994,16 @@ exitModel.Parent = mapFolder
 
 local exitCore = makePart({
     Name = "ExitPlate",
-    Size = Vector3.new(0.6, 9.5, 10.6),
-    CFrame = CFrame.new(57.2, Y_GROUND + 4.75, 0),
+    Size = Vector3.new(0.6, 9.5, 12.0),
+    CFrame = CFrame.new(83.2, Y_GROUND + 4.75, 0),
     Color = STEEL_DARK,
     Material = Enum.Material.Metal,
     Parent = exitModel,
 })
 local exitBeacon = makePart({
     Name = "ExitBeacon",
-    Size = Vector3.new(0.75, 0.75, 0.75),
-    CFrame = CFrame.new(56.4, Y_GROUND + 10.1, 0),
+    Size = Vector3.new(0.8, 0.8, 0.8),
+    CFrame = CFrame.new(82.4, Y_GROUND + 10.1, 0),
     Color = Color3.fromRGB(235, 38, 38),
     Material = Enum.Material.Neon,
     Shape = Enum.PartType.Ball,
@@ -2101,31 +3014,31 @@ local exitBeacon = makePart({
 local beaconLight = Instance.new("PointLight")
 beaconLight.Name = "ExitBeaconLight"
 beaconLight.Color = Color3.fromRGB(235, 38, 38)
-beaconLight.Brightness = 1.2
-beaconLight.Range = 18
+beaconLight.Brightness = 1.3
+beaconLight.Range = 20
 beaconLight.Shadows = false
 beaconLight.Parent = exitBeacon
 
 addWallSign(
     exitModel,
-    CFrame.new(56.7, Y_GROUND + 9.2, 0) * CFrame.Angles(0, math.rad(90), 0),
-    7.8,
-    "PORTÃO DE SAÍDA",
+    CFrame.new(82.6, Y_GROUND + 9.2, 0) * CFrame.Angles(0, math.rad(90), 0),
+    8.2,
+    "PORTÃO DE SAÍDA (5 FUSÍVEIS)",
     Color3.fromRGB(255, 95, 95)
 )
 
 exitModel.PrimaryPart = exitCore
 local exitPrompt = Instance.new("ProximityPrompt")
-exitPrompt.ActionText = "Sem Energia (0/3 Fusíveis)"
+exitPrompt.ActionText = "Sem Energia (0/5 Fusíveis)"
 exitPrompt.ObjectText = "Portão de Saída"
 exitPrompt.HoldDuration = 2.0
 exitPrompt.Enabled = false
-exitPrompt.MaxActivationDistance = 9.5
+exitPrompt.MaxActivationDistance = 10.0
 exitPrompt.Parent = exitCore
 CollectionService:AddTag(exitModel, "ExitGate")
 
 -- =============================================================================
--- 8. ILUMINACAO FLUORESCENTE VISIVEL (14 LUZES COM SOMBRA <= 16 + FILL SUAVE)
+-- 8. ILUMINACAO FLUORESCENTE VISIVEL (EXATAMENTE 14 SOMBRAS <= 16 + FILL SUAVE)
 -- =============================================================================
 local function addLamp(
     name: string,
@@ -2139,7 +3052,7 @@ local function addLamp(
     m.Name = name
     m.Parent = lightsFolder
 
-    local c = tint or Color3.fromRGB(205, 232, 214)
+    local c = tint or Color3.fromRGB(208, 234, 216)
     local housing = makePart({
         Name = "Housing",
         Size = Vector3.new(4.2, 0.24, 1.0),
@@ -2166,16 +3079,15 @@ local function addLamp(
     local spot = Instance.new("SpotLight")
     spot.Face = Enum.NormalId.Bottom
     spot.Brightness = brightness
-    spot.Range = 36
-    spot.Angle = 122
+    spot.Range = 38
+    spot.Angle = 124
     spot.Color = c
     spot.Shadows = shadows
     spot.Parent = tube
 
-    -- Preenchimento suave sem sombra para o corredor nunca virar breu total
     local fill = Instance.new("PointLight")
-    fill.Brightness = brightness * 0.36
-    fill.Range = 24
+    fill.Brightness = brightness * 0.38
+    fill.Range = 26
     fill.Color = c
     fill.Shadows = false
     fill.Parent = tube
@@ -2186,126 +3098,154 @@ local function addLamp(
 end
 
 -- 14 luzes principais com Shadows = true (respeitando limite <= 16!)
--- Terreo (6 com sombra + preenchimento nas demais salas)
-addLamp("Lamp_G_HallW", Vector3.new(-38, Y_GROUND + 10.85, 0), "Subtle", 1.75, true, nil)
+-- Terreo (6)
+addLamp("Lamp_G_HallW", Vector3.new(-58, Y_GROUND + 10.85, 0), "Subtle", 1.80, true, nil)
 addLamp(
     "Lamp_G_HallC",
     Vector3.new(0, Y_GROUND + 10.85, 0),
     "Broken",
-    1.65,
-    true,
-    Color3.fromRGB(195, 230, 205)
-)
-addLamp("Lamp_G_HallE", Vector3.new(38, Y_GROUND + 10.85, 0), "Subtle", 1.75, true, nil)
-addLamp("Lamp_G_Enf", Vector3.new(-14, Y_GROUND + 10.85, -17), "Subtle", 1.55, true, nil)
-addLamp("Lamp_G_Sec", Vector3.new(43, Y_GROUND + 10.85, -17), "Subtle", 1.50, true, nil)
-addLamp(
-    "Lamp_G_Iso",
-    Vector3.new(-32, Y_GROUND + 10.85, 20),
-    "Broken",
-    1.50,
-    true,
-    Color3.fromRGB(220, 205, 178)
-)
-
--- Escadas (2 com sombra + cor quente/verde para destacar muito bem a subida/descida!)
-addLamp(
-    "Lamp_StairEast",
-    Vector3.new(53, Y_GROUND + 10.85, 18),
-    "Subtle",
-    1.85,
-    true,
-    Color3.fromRGB(240, 205, 145)
-)
-addLamp(
-    "Lamp_StairWest",
-    Vector3.new(-53, Y_UPPER + 10.85, 18),
-    "Subtle",
-    1.85,
-    true,
-    Color3.fromRGB(160, 240, 190)
-)
-
--- Porao (3 com sombra)
-addLamp(
-    "Lamp_B_Hall",
-    Vector3.new(20, Y_BASEMENT + 10.85, 28),
-    "Subtle",
     1.70,
     true,
-    Color3.fromRGB(220, 200, 160)
+    Color3.fromRGB(198, 232, 208)
 )
+addLamp("Lamp_G_HallE", Vector3.new(58, Y_GROUND + 10.85, 0), "Subtle", 1.80, true, nil)
+addLamp("Lamp_G_Enf", Vector3.new(-33, Y_GROUND + 10.85, -19), "Subtle", 1.60, true, nil)
 addLamp(
-    "Lamp_B_Gen",
-    Vector3.new(-3, Y_BASEMENT + 10.85, 0),
-    "Broken",
-    1.85,
-    true,
-    Color3.fromRGB(245, 185, 125)
-)
-addLamp(
-    "Lamp_B_Boil",
-    Vector3.new(31, Y_BASEMENT + 10.85, 0),
-    "Subtle",
-    1.65,
-    true,
-    Color3.fromRGB(235, 175, 120)
-)
-
--- 2o Andar (3 com sombra)
-addLamp("Lamp_U_Hall", Vector3.new(4, Y_UPPER + 10.85, 28), "Subtle", 1.70, true, nil)
-addLamp(
-    "Lamp_U_Surg",
-    Vector3.new(2, Y_UPPER + 10.85, -4),
+    "Lamp_G_Electro",
+    Vector3.new(33, Y_GROUND + 10.85, -19),
     "Broken",
     1.75,
     true,
-    Color3.fromRGB(205, 235, 225)
+    Color3.fromRGB(220, 235, 255)
 )
 addLamp(
-    "Lamp_U_Capela",
-    Vector3.new(40, Y_UPPER + 10.85, -6),
-    "Subtle",
+    "Lamp_G_Iso",
+    Vector3.new(-55, Y_GROUND + 10.85, 24),
+    "Broken",
     1.55,
     true,
-    Color3.fromRGB(235, 130, 130)
+    Color3.fromRGB(225, 205, 178)
 )
 
--- Luzes secundarias (Shadows = false para visibilidade limpa sem estourar 16 sombras!)
-addLamp("Lamp_G_Rec", Vector3.new(-43, Y_GROUND + 10.85, -17), "Subtle", 1.45, false, nil)
-addLamp("Lamp_G_Farm", Vector3.new(14, Y_GROUND + 10.85, -17), "Subtle", 1.45, false, nil)
-addLamp("Lamp_G_Ref", Vector3.new(0, Y_GROUND + 10.85, 20), "Subtle", 1.45, false, nil)
-addLamp("Lamp_G_Arq", Vector3.new(32, Y_GROUND + 10.85, 20), "Subtle", 1.45, false, nil)
+-- Escadas (2)
 addLamp(
-    "Lamp_B_HallW",
-    Vector3.new(-28, Y_BASEMENT + 10.85, 28),
+    "Lamp_StairEast",
+    Vector3.new(79, Y_GROUND + 10.85, 18),
     "Subtle",
-    1.55,
-    false,
-    Color3.fromRGB(215, 195, 155)
+    1.90,
+    true,
+    Color3.fromRGB(245, 208, 145)
+)
+addLamp(
+    "Lamp_StairWest",
+    Vector3.new(-79, Y_UPPER + 10.85, 18),
+    "Subtle",
+    1.90,
+    true,
+    Color3.fromRGB(165, 245, 195)
+)
+
+-- Porao (3)
+addLamp(
+    "Lamp_B_Hall",
+    Vector3.new(30, Y_BASEMENT + 10.85, 33),
+    "Subtle",
+    1.75,
+    true,
+    Color3.fromRGB(225, 202, 162)
+)
+addLamp(
+    "Lamp_B_Gen",
+    Vector3.new(14, Y_BASEMENT + 10.85, -4),
+    "Broken",
+    1.90,
+    true,
+    Color3.fromRGB(245, 188, 128)
 )
 addLamp(
     "Lamp_B_Morgue",
-    Vector3.new(-39, Y_BASEMENT + 10.85, -4),
+    Vector3.new(-63, Y_BASEMENT + 10.85, -6),
     "Subtle",
-    1.55,
-    false,
-    Color3.fromRGB(185, 215, 210)
+    1.70,
+    true,
+    Color3.fromRGB(190, 224, 222)
+)
+
+-- 2o Andar (3)
+addLamp("Lamp_U_Hall", Vector3.new(0, Y_UPPER + 10.85, 33), "Subtle", 1.75, true, nil)
+addLamp(
+    "Lamp_U_Surg",
+    Vector3.new(-26, Y_UPPER + 10.85, -6),
+    "Broken",
+    1.85,
+    true,
+    Color3.fromRGB(210, 240, 232)
 )
 addLamp(
-    "Lamp_U_Dir",
-    Vector3.new(-37, Y_UPPER + 10.85, -4),
+    "Lamp_U_Capela",
+    Vector3.new(39, Y_UPPER + 10.85, -8),
+    "Subtle",
+    1.50,
+    true,
+    Color3.fromRGB(235, 125, 125)
+)
+
+-- Luzes secundarias das demais salas (Shadows = false -> visibilidade perfeita sem flicker!)
+addLamp("Lamp_G_Rec", Vector3.new(-67, Y_GROUND + 10.85, -19), "Subtle", 1.55, false, nil)
+addLamp("Lamp_G_Farm", Vector3.new(0, Y_GROUND + 10.85, -19), "Subtle", 1.55, false, nil)
+addLamp("Lamp_G_Seg", Vector3.new(67, Y_GROUND + 10.85, -19), "Subtle", 1.55, false, nil)
+addLamp("Lamp_G_Ref", Vector3.new(-18, Y_GROUND + 10.85, 24), "Subtle", 1.55, false, nil)
+addLamp("Lamp_G_Lav", Vector3.new(18, Y_GROUND + 10.85, 24), "Subtle", 1.50, false, nil)
+addLamp("Lamp_G_Arq", Vector3.new(55, Y_GROUND + 10.85, 24), "Subtle", 1.50, false, nil)
+addLamp(
+    "Lamp_B_HallW",
+    Vector3.new(-42, Y_BASEMENT + 10.85, 33),
+    "Subtle",
+    1.60,
+    false,
+    Color3.fromRGB(218, 198, 160)
+)
+addLamp(
+    "Lamp_B_Shop",
+    Vector3.new(-24, Y_BASEMENT + 10.85, -4),
     "Subtle",
     1.55,
     false,
-    Color3.fromRGB(225, 210, 180)
+    Color3.fromRGB(220, 195, 155)
+)
+addLamp(
+    "Lamp_B_Boil",
+    Vector3.new(54, Y_BASEMENT + 10.85, -4),
+    "Subtle",
+    1.65,
+    false,
+    Color3.fromRGB(238, 178, 122)
+)
+addLamp("Lamp_U_HallW", Vector3.new(-54, Y_UPPER + 10.85, 33), "Subtle", 1.60, false, nil)
+addLamp("Lamp_U_HallE", Vector3.new(54, Y_UPPER + 10.85, 33), "Subtle", 1.60, false, nil)
+addLamp(
+    "Lamp_U_Dir",
+    Vector3.new(-64, Y_UPPER + 10.85, -6),
+    "Subtle",
+    1.60,
+    false,
+    Color3.fromRGB(228, 212, 182)
+)
+addLamp("Lamp_U_Ter", Vector3.new(8, Y_UPPER + 10.85, -4), "Subtle", 1.55, false, nil)
+addLamp(
+    "Lamp_U_Dorm",
+    Vector3.new(69, Y_UPPER + 10.85, -4),
+    "Subtle",
+    1.55,
+    false,
+    Color3.fromRGB(210, 215, 200)
 )
 
 -- Spawn limpo no extremo Oeste do corredor do Terreo olhando para Leste
 local spawnLoc = Instance.new("SpawnLocation")
 spawnLoc.Name = "MatchSpawn"
 spawnLoc.Size = Vector3.new(5, 0.2, 5)
-spawnLoc.CFrame = CFrame.lookAt(Vector3.new(-52, Y_GROUND + 0.1, 0), Vector3.new(0, Y_GROUND + 0.1, 0))
+spawnLoc.CFrame = CFrame.lookAt(Vector3.new(-78, Y_GROUND + 0.1, 0), Vector3.new(0, Y_GROUND + 0.1, 0))
 spawnLoc.Anchored = true
 spawnLoc.CanCollide = false
 spawnLoc.Transparency = 1
@@ -2313,32 +3253,40 @@ spawnLoc.Neutral = true
 spawnLoc.Parent = mapFolder
 
 -- =============================================================================
--- 9. NOS DE PATRULHA NOS 3 ANDARES (TERREO + PORAO + 2o ANDAR)
+-- 9. 28 NOS DE PATRULHA NOS 3 ANDARES (IA PERCORRE TODAS AS 18 SALAS!)
 -- =============================================================================
 local patrolPoints = {
     -- Terreo
-    Vector3.new(26, Y_GROUND + 1.2, 0),
-    Vector3.new(-10, Y_GROUND + 1.2, 0),
-    Vector3.new(-36, Y_GROUND + 1.2, 0),
-    Vector3.new(-14, Y_GROUND + 1.2, -16),
-    Vector3.new(14, Y_GROUND + 1.2, -16),
-    Vector3.new(42, Y_GROUND + 1.2, -16),
-    Vector3.new(-30, Y_GROUND + 1.2, 18),
-    Vector3.new(0, Y_GROUND + 1.2, 18),
-    Vector3.new(32, Y_GROUND + 1.2, 18),
-    Vector3.new(53, Y_GROUND + 1.2, 8.2),
+    Vector3.new(-56, Y_GROUND + 1.2, 0),
+    Vector3.new(-16, Y_GROUND + 1.2, 0),
+    Vector3.new(22, Y_GROUND + 1.2, 0),
+    Vector3.new(58, Y_GROUND + 1.2, 0),
+    Vector3.new(-66, Y_GROUND + 1.2, -14),
+    Vector3.new(-33, Y_GROUND + 1.2, -16),
+    Vector3.new(0, Y_GROUND + 1.2, -12),
+    Vector3.new(33, Y_GROUND + 1.2, -12),
+    Vector3.new(67, Y_GROUND + 1.2, -16),
+    Vector3.new(-55, Y_GROUND + 1.2, 15),
+    Vector3.new(-18, Y_GROUND + 1.2, 14),
+    Vector3.new(18, Y_GROUND + 1.2, 14),
+    Vector3.new(55, Y_GROUND + 1.2, 14),
+    Vector3.new(79, Y_GROUND + 1.2, 9.0),
     -- Porao
-    Vector3.new(42, Y_BASEMENT + 1.2, 28),
-    Vector3.new(10, Y_BASEMENT + 1.2, 28),
-    Vector3.new(-28, Y_BASEMENT + 1.2, 28),
-    Vector3.new(-4, Y_BASEMENT + 1.2, 8),
-    Vector3.new(30, Y_BASEMENT + 1.2, 8),
+    Vector3.new(64, Y_BASEMENT + 1.2, 33),
+    Vector3.new(20, Y_BASEMENT + 1.2, 33),
+    Vector3.new(-28, Y_BASEMENT + 1.2, 33),
+    Vector3.new(-63, Y_BASEMENT + 1.2, 10),
+    Vector3.new(-24, Y_BASEMENT + 1.2, 6),
+    Vector3.new(14, Y_BASEMENT + 1.2, 8),
+    Vector3.new(54, Y_BASEMENT + 1.2, 6),
     -- 2o Andar
-    Vector3.new(-40, Y_UPPER + 1.2, 28),
-    Vector3.new(0, Y_UPPER + 1.2, 28),
-    Vector3.new(34, Y_UPPER + 1.2, 28),
-    Vector3.new(-34, Y_UPPER + 1.2, 4),
-    Vector3.new(4, Y_UPPER + 1.2, 6),
+    Vector3.new(-60, Y_UPPER + 1.2, 33),
+    Vector3.new(-10, Y_UPPER + 1.2, 33),
+    Vector3.new(44, Y_UPPER + 1.2, 33),
+    Vector3.new(-64, Y_UPPER + 1.2, 6),
+    Vector3.new(-26, Y_UPPER + 1.2, 8),
+    Vector3.new(8, Y_UPPER + 1.2, 10),
+    Vector3.new(69, Y_UPPER + 1.2, 8),
 }
 for idx, pt in patrolPoints do
     local node = makePart({
@@ -2355,7 +3303,7 @@ for idx, pt in patrolPoints do
 end
 
 -- =============================================================================
--- 10. WALRIDER DORMENTE (SO DESPERTA AO LIGAR OS 3 FUSIVEIS NO GERADOR!)
+-- 10. WALRIDER DORMENTE (SO DESPERTA QUANDO OS 5 FUSIVEIS LIGAM O GERADOR!)
 -- =============================================================================
 local walrider = Instance.new("Model")
 walrider.Name = "Walrider"
@@ -2366,7 +3314,7 @@ walrider.Parent = workspace
 local wRoot = makePart({
     Name = "HumanoidRootPart",
     Size = Vector3.new(2.2, 5.2, 1.6),
-    CFrame = CFrame.new(40, Y_UPPER + 4.5, -14),
+    CFrame = CFrame.new(39, Y_UPPER + 4.5, -16),
     Transparency = 1,
     Anchored = true,
     CanCollide = false,
@@ -2410,8 +3358,7 @@ do
 end
 
 -- =============================================================================
--- 11. STALKER TEMPORARIO R15 FUNCIONAL (SE AINDA NAO HOUVER UM AVATAR 3D REAL)
--- Substitua por avatar R15 realista via generate_avatar ou apply_imported_assets.luau!
+-- 11. STALKER R15 FUNCIONAL (PRESERVA AVATAR 3D REAL SE JA EXISTIR!)
 -- =============================================================================
 local existingStalker = workspace:FindFirstChild("Stalker")
 if not existingStalker then
@@ -2425,7 +3372,7 @@ if not existingStalker then
     local hrp = makePart({
         Name = "HumanoidRootPart",
         Size = Vector3.new(2.4, 2.2, 1.6),
-        CFrame = CFrame.new(28, Y_GROUND + 3.8, 0) * CFrame.Angles(0, math.rad(90), 0),
+        CFrame = CFrame.new(34, Y_GROUND + 3.8, 0) * CFrame.Angles(0, math.rad(90), 0),
         Transparency = 1,
         Anchored = false,
         CanCollide = false,
@@ -2560,9 +3507,8 @@ if not existingStalker then
     hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
     hum.Parent = stalker
 else
-    -- Mantem o avatar 3D real ja existente, reposicionando no corredor do Terreo
     if existingStalker:IsA("Model") then
-        existingStalker:PivotTo(CFrame.new(28, Y_GROUND + 3.8, 0))
+        existingStalker:PivotTo(CFrame.new(34, Y_GROUND + 3.8, 0))
     end
 end
 
@@ -2571,5 +3517,5 @@ if recording then
 end
 
 print(
-    "[RebuildShell] OK! Manicomio 3 andares selado (116x62 studs): Porao + Terreo + 2o Andar, 2 escadas macicas com placas luminosas, 14 luzes de sombra, 4 NPCs, 2 cofres (0419/1973), passagem estreita, gavetas, armarios de vidro, Stalker R15 e Walrider!"
+    "[RebuildShell] OK! Manicomio EXPANDIDO (168x72 studs, 3 andares, 18 salas mobiliadas): 5 Fusiveis, 3 Cofres (0419/1973/6614), 8 Pilhas, 6 Remedios, 6 Bandagens, 5 NPCs, 2 Fendas Estreitas, sangue realista, 14 sombras, Stalker R15 e Walrider!"
 )

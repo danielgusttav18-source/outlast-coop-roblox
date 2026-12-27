@@ -46,12 +46,13 @@ local Config = {
     START_MEDICINES = 1,
 
     -- Objetivos Co-op & Cofres
-    FUSES_REQUIRED = 3,
+    FUSES_REQUIRED = 5,
     GENERATOR_HOLD_SECONDS = 3.2,
     INTERACT_MAX_DISTANCE = 10,
     SAFE_CODES = {
         GatehouseSafe = "0419",
         DirectorSafe = "1973",
+        MorgueSafe = "6614",
     },
 
     -- Raios de Ruído (em studs) percebidos pelo Stalker
